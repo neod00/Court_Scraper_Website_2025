@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { getNoticeIndex, withText } from '@/lib/noticeIndex';
 import { COURT_INDEX_MIN_NOTICES, courts } from '@/data/courts';
 import { categories } from '@/data/categories';
+import { nowKstStamp } from '@/lib/onbid';
 
 export const revalidate = 3600;
 
@@ -82,6 +83,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         console.error('Error fetching notices for sitemap:', error);
     }
 
+    // 온비드 물건 상세 — 공매재산명세·공고 서술문이 있는 진행 중 물건만(페이지 robots·광고와 같은 기준, onbid.isIndexableOnbid).
+    let onbidPages: MetadataRoute.Sitemap = [];
+    try {
+        const { data, error } = await supabase
+            .from('onbid_items')
+            .select('cltr_mng_no, updated_at')
+            .gte('bid_end', nowKstStamp())
+            .eq('detail->>enriched', 'true')
+            .eq('detail->>substantive', 'true')
+            .order('bid_end', { ascending: true })
+            .limit(1000);
+        if (error) throw error;
+        onbidPages = (data || []).map((o: { cltr_mng_no: string; updated_at: string | null }) => ({
+            url: `${baseUrl}/onbid/${o.cltr_mng_no}`,
+            ...(o.updated_at ? { lastModified: new Date(o.updated_at) } : {}),
+            changeFrequency: 'daily' as const,
+            priority: 0.5,
+        }));
+    } catch (error) {
+        console.error('Error fetching onbid items for sitemap:', error);
+    }
+
     // 법원별·자산 유형별 랜딩 — 공고가 충분한 법원만(페이지 robots 와 같은 기준)
     const noticeIndex = withText(await getNoticeIndex());
     const courtPages: MetadataRoute.Sitemap = courts
@@ -93,5 +116,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.8,
     }));
 
-    return [...reviewedPages, ...courtPages, ...categoryPages, ...reviewedBlogPages, ...noticePages];
+    return [...reviewedPages, ...courtPages, ...categoryPages, ...reviewedBlogPages, ...noticePages, ...onbidPages];
 }

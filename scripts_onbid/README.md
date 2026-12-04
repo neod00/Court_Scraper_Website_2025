@@ -54,6 +54,15 @@ python scripts_onbid/onbid_scraper.py --detail-limit 200
 3. **상세 보강** `OnbidRlstDtlSrvc2/getRlstDtlInf2` + 건축HUB(`BldRgstHubService`)
    — 등기 권리, 임차(전입일), 배당요구, 감정평가서 링크, 사진, 건축물대장 표제부·지역지구·전유공용면적.
    하루 호출량을 `--detail-limit` 으로 제한하고, 이미 보강한 물건은 다시 부르지 않습니다.
+   - 순서: 압류·국유·공유·수탁·파산 재산 먼저, 그다음 '기타'(신탁사 일반재산). 신탁사 물건은 이 API 가
+     권리·임차·현황조사를 주지 않습니다(2026-12-05 실제 응답 확인).
+   - 상세 형식 버전 `DETAIL_VERSION`(현재 2)을 `detail.v` 에 적습니다. 올리면 이전 버전 물건을 다시 보강합니다.
+   - 실제 응답 항목: 권리 `rgstPrmrInfList`(설정금액 `inprStngAmt`), 임대차 `leasInfList`(보증금 `bidGrteeAmt`,
+     월세 `mthrAmt`, 확정일자 `cfmtnYmd`), 점유관계 `ocpyRelList`, 배당요구 `dtbtRqrMtrsList`,
+     공고 서술 `locVntyPscdCont`·`pytnMtrsCont`·`cltrEtcCont`·`icdlCdtnCont`, 현황조사 `papsInf[0].etcSmryCont`.
+   - '임차인없음'은 공매재산명세(`papsInf`)가 있는데 임대차·점유 목록이 비었을 때만 씁니다. 명세가 없으면 '임차정보없음'.
+   - `detail.substantive`: 권리·임차·점유·배당요구나 서술문(150자 이상)이 있는 물건. 웹사이트는 이 값이 참이고
+     입찰이 끝나지 않은 물건만 검색 색인·광고·사이트맵에 넣습니다(`src/lib/onbid.ts` `isIndexableOnbid`).
 
 ## 주의 — 공공데이터포털 일일 호출 한도
 

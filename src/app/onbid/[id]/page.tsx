@@ -16,7 +16,10 @@ import {
     SIDO_OPTIONS,
     fetchOnbidItem,
     fetchRelatedItems,
+    isIndexableOnbid,
+    leaseLabel,
 } from '@/lib/onbid';
+import { AdSenseTag } from '@/components/AdSenseLoader';
 
 export const revalidate = 300;
 
@@ -39,14 +42,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     if (!item) {
         return { title: '온비드 공매 물건 | 로옥션', robots: { index: false, follow: true } };
     }
-    const active = (daysUntilBidEnd(item.bid_end) ?? -1) >= 0;
     const price = item.low_amt ? `최저입찰가 ${formatKrw(item.low_amt)}` : '최저입찰가 정보 없음';
     const ratio = item.ratio != null ? `(감정가 대비 ${item.ratio}%)` : '';
     return {
         title: `${item.name.replace(/\s+/g, ' ').trim()} 공매 | 로옥션`,
         description: `${shortAddress(item)} 온비드 공매 물건. ${price}${ratio}, 입찰 ${formatBidWindow(item.bid_start, item.bid_end)}. 감정평가금액, 입찰보증금·취득세 참고치, 권리·임차 표시, 최근 60일 지역 낙찰가율을 정리했습니다.`,
         alternates: { canonical: `/onbid/${item.cltr_mng_no}` },
-        robots: { index: active, follow: true },
+        robots: { index: isIndexableOnbid(item), follow: true },
     };
 }
 
@@ -98,20 +100,33 @@ export default async function OnbidDetailPage({ params }: PageProps) {
     const closed = dday != null && dday < 0;
     const rights = detail.rights ?? [];
     const leases = detail.leases ?? [];
+    const ocpy = detail.ocpy ?? [];
     const dtbt = detail.dtbt ?? [];
     const bld = detail.bld;
     const jijigu = detail.jijigu ?? [];
     const expos = detail.expos;
+    const lease = leaseLabel(item);
+    const texts = detail.texts ?? {};
+    const textBlocks = (
+        [
+            ['위치 및 부근 현황', texts.loc],
+            ['현황조사 내용', texts.survey],
+            ['유의사항', texts.pytn],
+            ['부대조건', texts.icdl],
+            ['기타 사항', texts.etc],
+        ] as [string, string | undefined][]
+    ).filter((b): b is [string, string] => Boolean(b[1]));
 
     const leaseTone =
-        item.lease_status?.startsWith('대항력')
+        lease?.startsWith('대항력')
             ? 'border-[#8A2B12] text-[#8A2B12]'
-            : item.lease_status?.startsWith('후순위')
+            : lease?.startsWith('후순위')
               ? 'border-[#1F3D7A] text-[#1F3D7A]'
               : 'border-[#161616] text-[#161616]';
 
     return (
         <div className="space-y-6">
+            {isIndexableOnbid(item) && <AdSenseTag />}
             <Breadcrumbs items={[{ label: '온비드 공매', href: '/onbid' }, { label: shortAddress(item), href: `/onbid/${item.cltr_mng_no}` }]} />
 
             <header className="border-b-2 border-[#161616] pb-4">
@@ -129,8 +144,8 @@ export default async function OnbidDetailPage({ params }: PageProps) {
                     {item.has_ebr && (
                         <span className="border border-[#161616] px-2 py-0.5 text-[11px] font-semibold">법정지상권</span>
                     )}
-                    {item.lease_status && (
-                        <span className={`border px-2 py-0.5 text-[11px] font-bold ${leaseTone}`}>{item.lease_status}</span>
+                    {lease && (
+                        <span className={`border px-2 py-0.5 text-[11px] font-bold ${leaseTone}`}>{lease}</span>
                     )}
                     <span className="num border border-[#161616] px-2 py-0.5 text-[11px] font-bold">
                         {closed ? '입찰 마감' : dDayLabel(item.bid_end)}
@@ -229,14 +244,28 @@ export default async function OnbidDetailPage({ params }: PageProps) {
                         )}
                     </Section>
 
+                    {textBlocks.length > 0 && (
+                        <Section title="공고 내용" subtitle="온비드 물건상세에 매각기관이 적은 내용 그대로">
+                            <div className="space-y-3">
+                                {textBlocks.map(([label, body]) => (
+                                    <div key={label}>
+                                        <h3 className="mb-1 text-[12.5px] font-bold">{label}</h3>
+                                        <p className="whitespace-pre-line text-[13px] leading-relaxed text-[#3A3A3A]">{body}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </Section>
+                    )}
+
                     <Section
                         title="권리·임차·배당요구"
                         subtitle={detail.enriched ? '온비드 물건상세(공고 시점)' : '상세 수집 전 — 온비드 원문 확인'}
                     >
                         {!detail.enriched ? (
                             <p className="text-[13px] leading-relaxed text-[#3A3A3A]">
-                                이 물건의 등기 권리·임차 내역은 아직 수집되지 않았습니다(수집은 매일 마감이 가까운 순서로
-                                채웁니다). 입찰 전 온비드 공고 원문의 권리분석 자료와 등기사항전부증명서를 확인하세요.
+                                이 물건의 등기 권리·임차 내역은 아직 수집되지 않았습니다(압류재산처럼 공매재산명세가 있는
+                                물건부터, 마감이 가까운 순서로 매일 채웁니다). 입찰 전 온비드 공고 원문의 권리분석 자료와
+                                등기사항전부증명서를 확인하세요.
                             </p>
                         ) : (
                             <div className="space-y-4">
@@ -244,9 +273,9 @@ export default async function OnbidDetailPage({ params }: PageProps) {
                                     <Row
                                         label="임차인"
                                         value={
-                                            <span className={item.lease_status?.startsWith('대항력') ? 'font-bold text-[#8A2B12]' : ''}>
-                                                {item.lease_status ?? '-'}
-                                                {detail.lease_count != null && item.lease_status !== '임차인없음'
+                                            <span className={lease?.startsWith('대항력') ? 'font-bold text-[#8A2B12]' : ''}>
+                                                {lease ?? '-'}
+                                                {detail.lease_count != null && lease !== '임차인없음' && lease !== '임차정보없음'
                                                     ? ` (전체 ${detail.lease_count}건)`
                                                     : ''}
                                             </span>
@@ -289,8 +318,9 @@ export default async function OnbidDetailPage({ params }: PageProps) {
                                                 <tr>
                                                     <th className="border-b border-[#C9C2B4] px-2 py-1.5 font-bold">구분</th>
                                                     <th className="border-b border-[#C9C2B4] px-2 py-1.5 font-bold">전입일</th>
+                                                    <th className="border-b border-[#C9C2B4] px-2 py-1.5 font-bold">확정일자</th>
                                                     <th className="border-b border-[#C9C2B4] px-2 py-1.5 text-right font-bold">보증금</th>
-                                                    <th className="border-b border-[#C9C2B4] px-2 py-1.5 text-right font-bold">면적</th>
+                                                    <th className="border-b border-[#C9C2B4] px-2 py-1.5 text-right font-bold">월세</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -298,8 +328,9 @@ export default async function OnbidDetailPage({ params }: PageProps) {
                                                     <tr key={`${l.k}-${l.in}-${i}`} className="border-b border-[#E4DED1] last:border-b-0">
                                                         <td className="px-2 py-1.5">{l.k || '-'}</td>
                                                         <td className="num px-2 py-1.5">{formatYmd(l.in)}</td>
+                                                        <td className="num px-2 py-1.5">{formatYmd(l.cf)}</td>
                                                         <td className="num px-2 py-1.5 text-right">{l.dep ? formatKrw(l.dep) : '-'}</td>
-                                                        <td className="num px-2 py-1.5 text-right">{l.a ? `${l.a.toLocaleString('ko-KR')}㎡` : '-'}</td>
+                                                        <td className="num px-2 py-1.5 text-right">{l.m ? formatKrw(l.m) : '-'}</td>
                                                     </tr>
                                                 ))}
                                             </tbody>
@@ -308,6 +339,32 @@ export default async function OnbidDetailPage({ params }: PageProps) {
                                             전입일이 말소기준권리({detail.earliest_right ? formatYmd(detail.earliest_right) : '미확인'})보다
                                             빠르면 보증금을 인수할 수 있어 대항력 여부를 따져야 합니다.
                                         </p>
+                                    </div>
+                                )}
+
+                                {ocpy.length > 0 && (
+                                    <div>
+                                        <h3 className="mb-1.5 text-[12.5px] font-bold">점유관계 (현황조사)</h3>
+                                        <table className="w-full border border-[#C9C2B4] text-[12.5px]">
+                                            <thead className="bg-[#E9E4D8] text-left">
+                                                <tr>
+                                                    <th className="border-b border-[#C9C2B4] px-2 py-1.5 font-bold">구분</th>
+                                                    <th className="border-b border-[#C9C2B4] px-2 py-1.5 font-bold">전입일</th>
+                                                    <th className="border-b border-[#C9C2B4] px-2 py-1.5 text-right font-bold">보증금</th>
+                                                    <th className="border-b border-[#C9C2B4] px-2 py-1.5 font-bold">점유 부분</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {ocpy.map((o, i) => (
+                                                    <tr key={`${o.k}-${o.in}-${i}`} className="border-b border-[#E4DED1] last:border-b-0">
+                                                        <td className="px-2 py-1.5">{o.k || '-'}</td>
+                                                        <td className="num px-2 py-1.5">{formatYmd(o.in)}</td>
+                                                        <td className="num px-2 py-1.5 text-right">{o.dep ? formatKrw(o.dep) : '-'}</td>
+                                                        <td className="px-2 py-1.5">{o.part || '-'}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
                                     </div>
                                 )}
 
@@ -337,7 +394,7 @@ export default async function OnbidDetailPage({ params }: PageProps) {
                                     </div>
                                 )}
 
-                                {rights.length === 0 && leases.length === 0 && dtbt.length === 0 && (
+                                {rights.length === 0 && leases.length === 0 && ocpy.length === 0 && dtbt.length === 0 && (
                                     <p className="text-[13px] text-[#3A3A3A]">
                                         등기 권리·임차·배당요구 내역이 공개 자료에 없습니다. 공고문에 &lsquo;공매공고안 참조&rsquo;로만
                                         적힌 물건은 온비드 원문에서 확인해야 합니다.
@@ -434,7 +491,7 @@ export default async function OnbidDetailPage({ params }: PageProps) {
                             <Row label="입찰기간" value={<span className="num">{formatBidWindow(item.bid_start, item.bid_end)}</span>} />
                             <Row label="남은 기간" value={<span className="num font-bold">{closed ? '마감' : dDayLabel(item.bid_end)}</span>} />
                             <Row label="위치·용도" value={locationLabel(item) || item.scls || '-'} />
-                            <Row label="임차" value={item.lease_status ?? '수집 전'} />
+                            <Row label="임차" value={lease ?? '수집 전'} />
                             {cost && <Row label="보증금+취득세" value={<span className="num">{formatKrw(cost.total)}</span>} />}
                         </dl>
                         <div className="grid grid-cols-1 gap-px border-t border-[#161616] bg-[#C9C2B4] text-center text-[12.5px] font-bold">

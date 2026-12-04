@@ -43,6 +43,11 @@ from datetime import datetime, timedelta, timezone
 
 KST = timezone(timedelta(hours=9))
 
+# 상세(detail) 형식 버전. 올리면 이전 버전으로 보강된 물건을 다음 실행에서 다시 보강한다.
+# v2 (2026-12-05): 설정금액(inprStngAmt)·월세·확정일자·점유관계·공고 서술문(texts) 추가, '임차인없음' 단정 조건 수정.
+DETAIL_VERSION = 2
+PLACEHOLDER_RE = re.compile(r"(감정평가서\s*(및|와)?\s*)?(공매)?공고(문|안)?\s*(을|를)?\s*참(고|조)(하시기\s*바랍니다)?\.?")
+
 EP = {
     "rlstList": "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2",
     "rlstDtl": "https://apis.data.go.kr/B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2",
@@ -599,6 +604,7 @@ def enrich_detail(row: dict, bid_stats: dict) -> dict:
 
     rights_raw = item.get("rgstPrmrInfList") or []
     leases_raw = item.get("leasInfList") or []
+    ocpy_raw = item.get("ocpyRelList") or []
     dtbt_raw = item.get("dtbtRqrMtrsList") or []
     apsl_list = item.get("apslEvlClgList") or []
     paps_raw = item.get("papsInf") or []
@@ -612,7 +618,8 @@ def enrich_detail(row: dict, bid_stats: dict) -> dict:
             continue
         kind = (r.get("irstDivNm") or r.get("rgstDivNm") or "").strip()
         ymd = (r.get("rgstYmd") or r.get("rgstDt") or "").strip()
-        amt = parse_int(r.get("rgstPrncplAmt") or r.get("rgstAmt") or r.get("maxClmAmt"))
+        # 실제 응답 항목은 inprStngAmt(설정금액). 2026-12-05 응답 확인.
+        amt = parse_int(r.get("inprStngAmt") or r.get("rgstPrncplAmt") or r.get("rgstAmt") or r.get("maxClmAmt"))
         if not kind and not ymd:
             continue
         rights.append({"k": kind, "d": ymd, "a": amt or None})
@@ -632,9 +639,30 @@ def enrich_detail(row: dict, bid_stats: dict) -> dict:
         dep = parse_int(l.get("bidGrteeAmt") or l.get("leasGrteeAmt"))
         area = parse_float(l.get("leasArea") or l.get("area"))
         kind = (l.get("irstDivNm") or l.get("leasDivNm") or "").strip()
-        leases.append({"k": kind, "in": when, "dep": dep or None, "a": area})
+        leases.append({
+            "k": kind,
+            "in": when,
+            "dep": dep or None,
+            "a": area,
+            "m": parse_int(l.get("mthrAmt")) or None,       # 월세
+            "cf": (l.get("cfmtnYmd") or "").strip(),          # 확정일자
+        })
         if when and (not earliest_right or when <= earliest_right):
             senior += 1
+
+    # 점유관계(현황조사로 확인한 점유자). 이름(acpmPrptOcpyIrpsFlnm)은 싣지 않는다.
+    ocpy = []
+    for o in ocpy_raw[:10]:
+        if not isinstance(o, dict):
+            continue
+        ocpy.append({
+            "k": (o.get("ocpyRelCdNm") or "").strip(),
+            "in": (o.get("mvinYmd") or "").strip(),
+            "cf": (o.get("cfmtnYmd") or "").strip(),
+            "dep": parse_int(o.get("acpmGrteeAmt")) or None,
+            "m": parse_int(o.get("rntAmt")) or None,
+            "part": (o.get("lsdPartCont") or "").strip()[:40],
+        })
 
     if senior:
         lease_status = f"대항력의심({senior}건)"
@@ -642,8 +670,14 @@ def enrich_detail(row: dict, bid_stats: dict) -> dict:
         lease_status = f"후순위임차({len(leases)}건)"
     elif leases_raw:
         lease_status = f"임차인({len(leases_raw)}건)"
-    else:
+    elif ocpy:
+        lease_status = f"점유자({len(ocpy)}건)"
+    elif paps_raw:
+        # 공매재산명세(papsInf)가 있는 물건(주로 캠코 압류재산)에서 임대차·점유 목록이 비어 있을 때만 '없음'으로 본다.
         lease_status = "임차인없음"
+    else:
+        # 신탁사·기타 일반재산은 이 API 가 임대차 정보를 주지 않는다 — '없음'으로 단정하지 않는다.
+        lease_status = "임차정보없음"
 
     dtbt = []
     for d in dtbt_raw[:8]:
@@ -662,8 +696,25 @@ def enrich_detail(row: dict, bid_stats: dict) -> dict:
     apsl0 = apsl_list[0] if apsl_list else {}
     pnu = (item.get("ltnoPnu") or item.get("rdnmPnu") or "").strip()
 
+    def clean_text(v, limit: int = 1500) -> str:
+        """공고 서술 항목. '감정평가서 및 공매공고문 참고' 같은 자리표시 문구만 있으면 버린다."""
+        s = (v or "").strip() if isinstance(v, str) else ""
+        if not s or s in ("-", "없음", "해당없음") or PLACEHOLDER_RE.fullmatch(s):
+            return ""
+        return s[:limit]
+
+    texts = {
+        "loc": clean_text(item.get("locVntyPscdCont")),                                # 위치 및 부근현황
+        "pytn": clean_text(item.get("pytnMtrsCont") or paps0.get("pytnMtrsCont")),   # 유의사항
+        "etc": clean_text(item.get("cltrEtcCont")),                                   # 기타 사항
+        "icdl": clean_text(item.get("icdlCdtnCont")),                                 # 부대조건
+        "survey": clean_text(paps0.get("etcSmryCont"), 2000),                         # 현황조사(이름은 온비드가 이미 가림)
+    }
+    texts = {k: v for k, v in texts.items() if v}
+
     detail: dict = {
         "enriched": True,
+        "v": DETAIL_VERSION,
         "enriched_at": now_kst().isoformat(),
         "prpt_div": PRPT_SHORT.get((item.get("prptDivNm") or "").strip(), (item.get("prptDivNm") or "").strip()),
         "pbct_nsq": (item.get("pbctNsq") or "").strip(),
@@ -673,6 +724,8 @@ def enrich_detail(row: dict, bid_stats: dict) -> dict:
         "earliest_right": earliest_right,
         "rights": rights,
         "leases": leases,
+        "ocpy": ocpy,
+        "texts": texts,
         "dtbt": dtbt,
         "dtbt_cnt": len(dtbt_raw),
         "paps": {
@@ -682,7 +735,7 @@ def enrich_detail(row: dict, bid_stats: dict) -> dict:
         },
         "apsl_org": (apsl0.get("apslEvlOrgNm") or "").strip(),
         "apsl_ymd": (apsl0.get("apslEvlYmd") or "").strip(),
-        "utlz": (item.get("utlzPscdCont") or "").strip(),
+        "utlz": clean_text(item.get("utlzPscdCont"), 600),
         "sqms": [f"{(s.get('clandCont') or '').strip()}:{(s.get('sqmsCont') or '').strip()}" for s in sqms_raw[:4]],
         "pnu": pnu,
         "eltr_grpr": (item.get("eltrGrprUseYn") or "").strip(),
@@ -715,6 +768,10 @@ def enrich_detail(row: dict, bid_stats: dict) -> dict:
 
     has_ebr = bool(stty and stty not in ("없음", "해당없음", "-")) or bool(row.get("has_ebr"))
     detail["has_ebr"] = has_ebr
+    # 웹사이트 색인·광고·사이트맵 기준(onbid.isIndexableOnbid): 공매재산명세(권리·임차·점유·배당요구)나
+    # 공고 서술문이 실제로 있는 물건. 목록 값만 있는 물건은 같은 틀의 얇은 페이지라 색인하지 않는다.
+    text_len = sum(len(v) for v in texts.values()) + len(detail.get("utlz") or "")
+    detail["substantive"] = bool(rights or leases or ocpy or dtbt or text_len >= 150)
     return detail
 
 
@@ -781,7 +838,7 @@ def sb_enriched_ids() -> set[str]:
     try:
         data = sb_request(
             "GET",
-            "onbid_items?select=cltr_mng_no&detail->>enriched=eq.true&limit=50000",
+            f"onbid_items?select=cltr_mng_no&detail->>enriched=eq.true&detail->>v=eq.{DETAIL_VERSION}&limit=50000",
         )
         return {r["cltr_mng_no"] for r in (data or []) if r.get("cltr_mng_no")}
     except Exception as e:
@@ -856,7 +913,13 @@ def main() -> int:
         r for r in rows
         if r["cltr_mng_no"] not in enriched_done and r.get("pbct_cdtn_no")
     ]
-    targets.sort(key=lambda r: (r.get("bid_end") or "9999", r.get("ratio") if r.get("ratio") is not None else 999))
+    # 공매재산명세(권리·임차·현황조사)가 나오는 압류·국유·공유·수탁·파산 재산을 먼저 보강한다.
+    # '기타'(신탁사 일반재산)는 이 API 가 권리·임차를 주지 않아 하루 한도를 쓰는 가치가 낮다(2026-12-05 확인).
+    targets.sort(key=lambda r: (
+        1 if (r.get("prpt_div") or "기타") == "기타" else 0,
+        r.get("bid_end") or "9999",
+        r.get("ratio") if r.get("ratio") is not None else 999,
+    ))
     targets = targets[: max(0, args.detail_limit)]
     log(f"상세 보강 대상 {len(targets)}건 (이미 보강 {len(enriched_done)}건)")
 

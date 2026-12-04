@@ -82,6 +82,12 @@ export interface OnbidBidStats {
 
 export interface OnbidDetail {
     enriched?: boolean;
+    /** 상세 형식 버전(scripts_onbid DETAIL_VERSION). 2 부터 서술문·점유관계·substantive 가 있다. */
+    v?: number;
+    /** 권리·임차·점유·배당요구나 공고 서술문이 실제로 있는가(수집기가 계산). 색인 기준. */
+    substantive?: boolean;
+    texts?: { loc?: string; pytn?: string; etc?: string; icdl?: string; survey?: string };
+    ocpy?: { k: string; in: string; cf?: string; dep: number | null; m: number | null; part?: string }[];
     enriched_at?: string;
     prpt_div?: string;
     pbct_nsq?: string;
@@ -90,7 +96,7 @@ export interface OnbidDetail {
     lease_count?: number;
     earliest_right?: string | null;
     rights?: { k: string; d: string; a: number | null }[];
-    leases?: { k: string; in: string; dep: number | null; a: number | null }[];
+    leases?: { k: string; in: string; dep: number | null; a: number | null; m?: number | null; cf?: string }[];
     dtbt?: { r: string; c: string; a: number | null; y: string }[];
     dtbt_cnt?: number;
     paps?: { stty?: string; ersr?: string; evc?: string };
@@ -332,6 +338,29 @@ export async function fetchOnbidItem(cltrMngNo: string): Promise<{ item: OnbidIt
         return { item: null, state: isMissingTable(error) ? 'missing_table' : 'error' };
     }
     return { item: (data as unknown as OnbidItem) ?? null, state: data ? 'ok' : 'empty' };
+}
+
+/**
+ * 검색 색인·사이트맵·광고 대상 온비드 물건: 입찰이 끝나지 않았고, 수집기가 공매재산명세(권리·임차·점유·배당요구)나
+ * 공고 서술문을 실제로 받아 둔 물건(detail.substantive, 형식 v2 이상).
+ * 2026-12-05: 목록 API 값만 있는 물건 상세는 같은 틀에 값만 바뀌는 페이지라 noindex·광고 없음으로 둔다
+ * (법원 공고의 isIndexableNotice 와 같은 취지). 페이지는 방문자에게 그대로 열린다.
+ * 사이트맵은 같은 기준을 detail->>substantive 로 거른다.
+ */
+export function isIndexableOnbid(item: Pick<OnbidItem, 'bid_end' | 'detail'> | null | undefined): boolean {
+    const d = item?.detail;
+    if (!item || !d?.enriched || d.error || (d.v ?? 1) < 2 || !d.substantive) return false;
+    return Boolean(item.bid_end && item.bid_end >= nowKstStamp());
+}
+
+/**
+ * 화면에 보일 임차 표시. 형식 v1 수집기는 임대차 목록이 비면 무조건 '임차인없음'을 넣었는데, 신탁사 일반재산은
+ * API 가 임대차 정보를 주지 않을 뿐이라 단정할 수 없다 — v1 의 '임차인없음'은 '임차정보없음'으로 보인다.
+ */
+export function leaseLabel(item: Pick<OnbidItem, 'lease_status' | 'detail'>): string | null {
+    const s = item.lease_status;
+    if (s === '임차인없음' && (item.detail?.v ?? 1) < 2) return '임차정보없음';
+    return s;
 }
 
 /** 같은 지역·용도의 진행 중 물건(상세 하단에 붙이는 목록). */
