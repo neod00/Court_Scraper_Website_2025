@@ -896,6 +896,7 @@ def main() -> int:
         if row["cltr_mng_no"] in details:
             detail_rows.append({
                 "cltr_mng_no": row["cltr_mng_no"],
+                "name": row["name"],
                 "detail": details[row["cltr_mng_no"]],
                 "lease_status": details[row["cltr_mng_no"]].get("lease_status"),
                 "apsl_url": details[row["cltr_mng_no"]].get("apsl_url"),
