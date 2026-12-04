@@ -8,6 +8,7 @@ import { useState } from 'react';
 
 const navLinks = [
   { href: '/', label: '공고 검색' },
+  { href: '/onbid', label: '온비드 공매' },
   { href: '/court', label: '법원별' },
   { href: '/tools', label: '계산기' },
   { href: '/datalab', label: '데이터랩' },
