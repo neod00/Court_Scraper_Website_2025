@@ -140,6 +140,12 @@ def api_call(url: str, params: dict, tries: int = 4, timeout: int = 25) -> str |
             except Exception:
                 pass
             last = f"HTTP {e.code} {detail}"
+            # 일일 한도 초과는 HTTP 429 본문으로도 온다(2026-12-05 실행에서 확인). 재시도해도 소용없으니 바로 건너뛴다.
+            if "EXCEEDS_ERROR" in detail or "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS" in detail:
+                QUOTA_EXHAUSTED.add(url)
+                log(f"일일 호출 한도 소진(HTTP {e.code}): {url.rsplit('/', 1)[-1]} — 이 서비스는 건너뜁니다.")
+                _stats["fail"] += 1
+                return None
             _stats["retry"] += 1
             if e.code == 429:
                 retry_after = e.headers.get("Retry-After") if e.headers else None
