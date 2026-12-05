@@ -6,6 +6,10 @@
 -- 수집 스크립트: scripts_onbid/onbid_scraper.py
 --   - 서비스 롤 키로 upsert 하므로 RLS 를 우회합니다.
 --   - 웹사이트는 anon 키 + 아래 SELECT 정책으로 읽습니다.
+--
+-- 지도(🗺️ /onbid/map)는 아래 lat/lng 가 있으면 그 자리에 핀을 찍고,
+-- 없으면 주소(시도·시군구·읍면동)의 중심 좌표로 근사해 그립니다.
+-- 그래서 이 스크립트를 다시 돌리지 않아도 지도가 비지 않습니다.
 
 create table if not exists public.onbid_items (
     id uuid primary key default gen_random_uuid(),
@@ -39,9 +43,18 @@ create table if not exists public.onbid_items (
     thumb_url text,                         -- 대표 사진
     photo_urls jsonb not null default '[]'::jsonb,
     detail jsonb not null default '{}'::jsonb, -- 권리·임차·배당요구·건축물대장·낙찰통계 등 상세
+    lat double precision,                   -- 지도 위도 (정확 좌표 또는 시군구 근사)
+    lng double precision,                   -- 지도 경도
+    geo_precision text,                     -- exact | sigungu (근사 여부 표기용)
     updated_at timestamptz not null default now(),
     constraint onbid_items_cltr_mng_no_key unique (cltr_mng_no)
 );
+
+-- 이미 운영 중인 테이블에도 지도용 좌표 컬럼을 더합니다.
+-- (Supabase SQL Editor 에서 이 세 줄만 따로 실행해도 됩니다.)
+alter table public.onbid_items add column if not exists lat double precision;
+alter table public.onbid_items add column if not exists lng double precision;
+alter table public.onbid_items add column if not exists geo_precision text;
 
 create index if not exists idx_onbid_items_sido on public.onbid_items (sido);
 create index if not exists idx_onbid_items_category on public.onbid_items (category);
@@ -51,6 +64,11 @@ create index if not exists idx_onbid_items_bid_end on public.onbid_items (bid_en
 
 -- 목록 화면은 "진행 중"만 조회하므로 (입찰마감, 최저가) 묶음 인덱스를 하나 더 둡니다.
 create index if not exists idx_onbid_items_active on public.onbid_items (bid_end, low_amt);
+
+-- 지도: 화면 영역(lat/lng 범위)으로 걸러 읽을 때 씁니다.
+create index if not exists idx_onbid_items_geo
+    on public.onbid_items (lat, lng)
+    where lat is not null and lng is not null;
 
 -- 읽기 전용 공개 정책 (anon 키로 SELECT)
 alter table public.onbid_items enable row level security;

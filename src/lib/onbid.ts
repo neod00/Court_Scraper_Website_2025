@@ -206,6 +206,11 @@ function client(): SupabaseClient | null {
     return cached;
 }
 
+/** 지도(🗺️) 쪽에서 같은 읽기 전용 클라이언트를 씁니다. */
+export function onbidClient(): SupabaseClient | null {
+    return client();
+}
+
 function isMissingTable(error: { code?: string; message?: string } | null): boolean {
     if (!error) return false;
     return error.code === '42P01' || /does not exist|schema cache/i.test(error.message || '');
@@ -231,7 +236,7 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
     };
 }
 
-export function buildOnbidQuery(f: OnbidFilters): string {
+export function buildOnbidQuery(f: OnbidFilters, base = '/onbid'): string {
     const params = new URLSearchParams();
     if (f.sido) params.set('sido', f.sido);
     if (f.category) params.set('cat', f.category);
@@ -241,7 +246,7 @@ export function buildOnbidQuery(f: OnbidFilters): string {
     if (f.q) params.set('q', f.q);
     if (f.page > 1) params.set('page', String(f.page));
     const qs = params.toString();
-    return qs ? `/onbid?${qs}` : '/onbid';
+    return qs ? `${base}?${qs}` : base;
 }
 
 export async function fetchOnbidPage(f: OnbidFilters): Promise<OnbidPageResult> {

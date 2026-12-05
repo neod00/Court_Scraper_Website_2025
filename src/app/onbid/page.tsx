@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import OnbidCard from '@/components/OnbidCard';
 import OnbidFilterBar from '@/components/OnbidFilterBar';
+import OnbidViewToggle from '@/components/OnbidViewToggle';
 import {
     buildOnbidQuery,
     fetchOnbidOverview,
@@ -106,7 +107,10 @@ export default async function OnbidPage({ searchParams }: PageProps) {
         <div className="space-y-8">
             <header className="border-b-2 border-[#161616] pb-5">
                 <p className="mb-2 text-[12px] font-bold tracking-[0.18em] text-[#57534E]">ONBID · 한국자산관리공사 공매</p>
-                <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">전국 온비드 공매 물건</h1>
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                    <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">전국 온비드 공매 물건</h1>
+                    <OnbidViewToggle filters={filters} view="list" />
+                </div>
                 <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-[#3A3A3A]">
                     온비드에서 매각 공고 중인 전국 부동산(토지·상가·주거)을 시도·유형·가격대로 골라 봅니다. 감정평가금액 대비
                     최저입찰가 비율, 입찰보증금과 취득세 참고치, 임차·권리 표시, 최근 60일 같은 지역 낙찰가율을 공개 자료

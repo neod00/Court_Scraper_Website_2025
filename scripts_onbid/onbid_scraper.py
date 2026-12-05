@@ -16,20 +16,28 @@
    - 권리·임차·배당요구·감정평가서·사진, 건축물대장 표제부/지역지구/전유공용면적.
    - 하루 호출량을 제한합니다(--detail-limit). 새 물건부터, 마감이 가까운 순서로 채웁니다.
      이미 보강한 물건은 다시 호출하지 않습니다(detail.enriched=true).
+4) 좌표      V-WORLD·카카오 주소검색 → Nominatim → 시군구 중심 폴백(geo_precision=sigungu)
+   - 지도(/onbid/map)의 핀 위치. 하루 호출량은 --geo-limit 으로 제한합니다.
+   - lat/lng 컬럼이 DB 에 없으면 좌표는 저장하지 않고, 웹이 주소 기반 근사 좌표로 그립니다.
 
 환경 변수
   ONBID_API_KEY                공공데이터포털 서비스키 (필수, Decoding 키를 그대로)
   NEXT_PUBLIC_SUPABASE_URL     Supabase 프로젝트 URL (--dry-run 이면 없어도 됨)
   SUPABASE_SERVICE_ROLE_KEY    서비스 롤 키 (--dry-run 이면 없어도 됨)
+  VWORLD_API_KEY               (선택) V-WORLD 주소→좌표. 지도 핀을 정확하게 찍습니다.
+  KAKAO_REST_API_KEY           (선택) 카카오 주소 검색 REST 키. V-WORLD 실패 시 씁니다.
+  GEOCODE_NOMINATIM            1(기본)/0 — 무료 Nominatim 폴백 사용 여부
 
 사용 예
   python scripts_onbid/onbid_scraper.py --dry-run --out /tmp/onbid.json
   python scripts_onbid/onbid_scraper.py --detail-limit 400
+  python scripts_onbid/onbid_scraper.py --geo-limit 0        # 좌표 채우기 끔
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import random
 import re
@@ -861,6 +869,245 @@ def sb_delete_stale(before: str) -> int:
         return 0
 
 
+# ------------------------------------------------------------------ 4.5) 좌표(지도)
+# 지도(🗺️)가 빈 화면이 되지 않도록 두 겹으로 채웁니다.
+#   1) 여기서 주소를 지오코딩해 lat/lng(정확 좌표)를 저장합니다.
+#      V-WORLD(권장, 한국 주소 정확) → 카카오 REST → 무료 Nominatim 순서.
+#      키는 환경변수 VWORLD_API_KEY / KAKAO_REST_API_KEY 로만 받습니다.
+#   2) 지오코딩이 안 된 물건은 웹(src/lib/onbidGeo.ts)이 읍면동·시군구 중심에
+#      찍습니다. 그래서 이 스크립트가 한 번도 안 돌아도 지도는 비지 않습니다.
+# 여기선 마지막 폴백으로 시군구 중심 좌표를 geo_precision='sigungu' 로 남깁니다.
+
+GEO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "geo_centers.json")
+VWORLD_KEY = (os.environ.get("VWORLD_API_KEY") or "").strip()
+KAKAO_KEY = (os.environ.get("KAKAO_REST_API_KEY") or "").strip()
+NOMINATIM_ON = (os.environ.get("GEOCODE_NOMINATIM") or "1").strip() not in ("0", "false", "no")
+_geo_centers: dict | None = None
+_geo_cache: dict[str, tuple[float, float, str] | None] = {}
+_geo_stats = {"exact": 0, "fallback": 0, "fail": 0}
+
+SIDO_SHORT = {
+    "서울특별시": "서울", "서울": "서울", "부산광역시": "부산", "부산": "부산",
+    "대구광역시": "대구", "대구": "대구", "인천광역시": "인천", "인천": "인천",
+    "광주광역시": "광주", "광주": "광주", "대전광역시": "대전", "대전": "대전",
+    "울산광역시": "울산", "울산": "울산", "세종특별자치시": "세종", "세종시": "세종",
+    "경기도": "경기", "경기": "경기", "강원특별자치도": "강원", "강원도": "강원",
+    "충청북도": "충북", "충청남도": "충남", "전북특별자치도": "전북", "전라북도": "전북",
+    "전라남도": "전남", "전남광주통합특별시": "전남", "광주전남통합특별시": "전남",
+    "경상북도": "경북", "경상남도": "경남", "제주특별자치도": "제주", "제주도": "제주",
+}
+
+
+def squash(text: str | None) -> str:
+    return "".join((text or "").split())
+
+
+def sido_short(sido: str | None) -> str | None:
+    raw = (sido or "").strip()
+    if not raw:
+        return None
+    if raw in SIDO_SHORT:
+        return SIDO_SHORT[raw]
+    return SIDO_SHORT.get(raw.split()[0])
+
+
+def geo_table() -> dict:
+    global _geo_centers
+    if _geo_centers is None:
+        try:
+            with open(GEO_PATH, encoding="utf-8") as f:
+                _geo_centers = json.load(f)
+        except Exception as e:
+            log(f"geo_centers.json 을 읽지 못했습니다(좌표 폴백 없이 진행): {e}")
+            _geo_centers = {}
+    return _geo_centers
+
+
+def geo_fallback(sido: str | None, sigungu: str | None, seed: str) -> tuple[float, float, str] | None:
+    """시군구 중심 + 물건번호 지터. (정확 좌표가 없을 때만 씁니다.)"""
+    table = geo_table()
+    short = sido_short(sido)
+    muni = squash(sigungu)
+    regions = table.get("sigungu") or {}
+    center = None
+    if short and muni:
+        center = regions.get(f"{short}|{muni}")
+        if center is None:
+            for k, v in regions.items():
+                if k.startswith(f"{short}|") and k.split("|", 1)[1].startswith(muni):
+                    center = v
+                    break
+    if center is None and short:
+        center = (table.get("sido") or {}).get(short)
+    if not center:
+        return None
+    lat, lng = float(center[0]), float(center[1])
+    h = 2166136261
+    for ch in seed:
+        h = ((h ^ ord(ch)) * 16777619) & 0xFFFFFFFF
+    angle = (h % 3600) / 3600 * 2 * math.pi
+    r = ((h >> 12) % 1000) / 1000 * 0.018
+    return (
+        round(lat + math.cos(angle) * r, 6),
+        round(lng + math.sin(angle) * r / max(0.25, math.cos(math.radians(lat))), 6),
+        "sigungu",
+    )
+
+
+def clean_address(addr: str) -> str:
+    s = re.sub(r"\([^)]*\)", " ", addr or "")
+    s = re.sub(r"(외|제)\s*\d+\s*필지", " ", s)
+    s = re.sub(r"\s+", " ", s).strip(" ,")
+    return s
+
+
+def geocode_vworld(addr: str) -> tuple[float, float, str] | None:
+    """V-WORLD 주소 검색(지번 → 도로명 순). 한국 주소에 정확합니다."""
+    if not VWORLD_KEY:
+        return None
+    for kind in ("parcel", "road"):
+        q = urllib.parse.urlencode({
+            "service": "address", "request": "getcoord", "version": "2.0",
+            "crs": "epsg:4326", "format": "json", "type": kind,
+            "address": addr, "key": VWORLD_KEY,
+        })
+        try:
+            req = urllib.request.Request(
+                "https://api.vworld.kr/req/address?" + q,
+                headers={"User-Agent": USER_AGENT},
+            )
+            with urllib.request.urlopen(req, timeout=15) as res:
+                data = json.loads(res.read().decode("utf-8", "replace"))
+            point = ((data or {}).get("response") or {}).get("result", {}).get("point") or {}
+            lat, lng = float(point.get("y")), float(point.get("x"))
+            if 33 <= lat <= 39.5 and 124 <= lng <= 132.5:
+                return lat, lng, "exact"
+        except Exception:
+            continue
+        time.sleep(0.15)
+    return None
+
+
+def geocode_kakao(addr: str) -> tuple[float, float, str] | None:
+    if not KAKAO_KEY:
+        return None
+    q = urllib.parse.urlencode({"query": addr, "size": "1"})
+    try:
+        req = urllib.request.Request(
+            "https://dapi.kakao.com/v2/local/search/address.json?" + q,
+            headers={"Authorization": f"KakaoAK {KAKAO_KEY}", "User-Agent": USER_AGENT},
+        )
+        with urllib.request.urlopen(req, timeout=15) as res:
+            data = json.loads(res.read().decode("utf-8", "replace"))
+        docs = (data or {}).get("documents") or []
+        if docs:
+            lat, lng = float(docs[0].get("y")), float(docs[0].get("x"))
+            if 33 <= lat <= 39.5 and 124 <= lng <= 132.5:
+                return lat, lng, "exact"
+    except Exception:
+        pass
+    return None
+
+
+def geocode_nominatim(addr: str) -> tuple[float, float, str] | None:
+    """무료 폴백 — 1초에 1회 이하로 부릅니다(공공 서비스 예절)."""
+    if not NOMINATIM_ON:
+        return None
+    q = urllib.parse.urlencode({
+        "q": addr, "format": "jsonv2", "limit": "1", "countrycodes": "kr",
+        "accept-language": "ko",
+    })
+    try:
+        req = urllib.request.Request(
+            "https://nominatim.openstreetmap.org/search?" + q,
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as res:
+            data = json.loads(res.read().decode("utf-8", "replace"))
+        if data:
+            lat, lng = float(data[0].get("lat")), float(data[0].get("lon"))
+            if 33 <= lat <= 39.5 and 124 <= lng <= 132.5:
+                return lat, lng, "exact"
+    except Exception:
+        pass
+    finally:
+        time.sleep(1.05)
+    return None
+
+
+def geocode_address(addr: str) -> tuple[float, float, str] | None:
+    key = clean_address(addr)
+    if not key:
+        return None
+    if key in _geo_cache:
+        return _geo_cache[key]
+    found = None
+    for fn in (geocode_vworld, geocode_kakao, geocode_nominatim):
+        found = fn(key)
+        if found:
+            break
+    _geo_cache[key] = found
+    return found
+
+
+def sb_has_geo_columns() -> bool:
+    """lat/lng/geo_precision 컬럼이 DB 에 있는지 — 없으면 좌표는 건너뜁니다."""
+    if not SB_URL or not SB_KEY:
+        return False
+    try:
+        sb_request("GET", "onbid_items?select=lat,lng,geo_precision&limit=1")
+        return True
+    except Exception as e:
+        log(f"좌표 컬럼이 없습니다 — 지도는 시군구·읍면동 근사 좌표로 그려집니다: {e}")
+        return False
+
+
+def sb_existing_geo() -> dict[str, tuple[float, float]]:
+    """이미 정확 좌표가 저장된 물건은 다시 지오코딩하지 않습니다."""
+    try:
+        data = sb_request("GET", "onbid_items?select=cltr_mng_no,lat,lng&lat=not.is.null&limit=50000")
+        return {
+            r["cltr_mng_no"]: (float(r["lat"]), float(r["lng"]))
+            for r in (data or [])
+            if r.get("cltr_mng_no") and r.get("lat") is not None and r.get("lng") is not None
+        }
+    except Exception as e:
+        log(f"기존 좌표 조회 실패(무시하고 진행): {e}")
+        return {}
+
+
+def fill_coords(rows: list[dict], limit: int, time_left) -> int:
+    """lat/lng 가 없는 물건에 좌표를 채웁니다(정확 → 시군구 폴백)."""
+    if limit <= 0:
+        return 0
+    have = sb_existing_geo() if SB_URL and SB_KEY else {}
+    targets = [r for r in rows if r["cltr_mng_no"] not in have]
+    targets.sort(key=lambda r: (r.get("bid_end") or "9999", r.get("ratio") or 999))
+    targets = targets[:limit]
+    done = 0
+    for i, row in enumerate(targets, 1):
+        if time_left() < 45:
+            log("시간 상한에 닿아 좌표 채우기를 중단합니다.")
+            break
+        addr = row.get("addr") or " ".join(x for x in (row.get("sido"), row.get("sigungu")) if x)
+        found = geocode_address(addr)
+        if not found:
+            found = geo_fallback(row.get("sido"), row.get("sigungu"), row["cltr_mng_no"])
+            if found:
+                _geo_stats["fallback"] += 1
+            else:
+                _geo_stats["fail"] += 1
+        else:
+            _geo_stats["exact"] += 1
+        if found:
+            row["lat"], row["lng"], row["geo_precision"] = found
+            done += 1
+        if i % 25 == 0:
+            log(f"좌표 {i}/{len(targets)} (정확 {_geo_stats['exact']} / 근사 {_geo_stats['fallback']} / 실패 {_geo_stats['fail']})")
+    log(f"좌표 채움 {done}건 (정확 {_geo_stats['exact']} / 시군구 근사 {_geo_stats['fallback']} / 실패 {_geo_stats['fail']})")
+    return done
+
+
 # ------------------------------------------------------------------ 5) 실행
 def main() -> int:
     global API_KEY, NOW_STR
@@ -868,6 +1115,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="온비드 공매 전국 수집 → Supabase onbid_items")
     ap.add_argument("--days", type=int, default=30, help="입찰 마감 기준 수집 기간(일, 기본 30)")
     ap.add_argument("--detail-limit", type=int, default=200, help="한 번에 상세 보강할 최대 물건 수")
+    ap.add_argument("--geo-limit", type=int, default=120, help="한 번에 좌표를 채울 최대 물건 수(0=끔)")
     ap.add_argument("--max-seconds", type=int, default=1500, help="전체 실행 시간 상한(초)")
     ap.add_argument("--list-max-pages", type=int, default=60, help="목록 청크당 최대 페이지(100건/페이지)")
     ap.add_argument("--dry-run", action="store_true", help="Supabase 에 쓰지 않고 JSON 으로 저장")
@@ -953,6 +1201,12 @@ def main() -> int:
 
     log(f"상세 보강 완료 {len(details)}건")
 
+    # 3.5) 좌표(지도) — 지도에 정확한 자리로 찍기 위한 lat/lng.
+    #      DB 에 lat/lng 컬럼이 있을 때만 저장합니다(없으면 웹이 근사 좌표로 그립니다).
+    geo_done = 0
+    if args.geo_limit > 0 and (args.dry_run or sb_has_geo_columns()):
+        geo_done = fill_coords(rows, args.geo_limit, time_left)
+
     # 4) 저장
     core_rows = []
     detail_rows = []
@@ -983,6 +1237,7 @@ def main() -> int:
             "bid_window": [result_start, result_end],
             "count": len(core_rows),
             "detail_count": len(detail_rows),
+            "geo_count": geo_done,
             "bid_sample": len(records),
             "api_calls": _stats["api"],
             "items": [
@@ -1001,7 +1256,7 @@ def main() -> int:
     if len(core_rows) >= 200:
         sb_delete_stale((now - timedelta(days=7)).strftime("%Y%m%d%H%M"))
 
-    log(f"완료 — 물건 {len(core_rows)}건 / 상세 {len(detail_rows)}건 / API {_stats['api']}회 "
+    log(f"완료 — 물건 {len(core_rows)}건 / 상세 {len(detail_rows)}건 / 좌표 {geo_done}건 / API {_stats['api']}회 "
         f"/ 재시도 {_stats['retry']} / 실패 {_stats['fail']}")
     if QUOTA_EXHAUSTED:
         log("일일 호출 한도에 닿은 서비스: " + ", ".join(sorted(u.rsplit('/', 1)[-1] for u in QUOTA_EXHAUSTED)))
