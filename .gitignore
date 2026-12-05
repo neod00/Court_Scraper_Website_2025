@@ -43,6 +43,8 @@ next-env.d.ts
 # scraper results
 *.json
 /tmp/
+# 수집 스크립트가 쓰는 폴백 좌표 표(코드 자산이라 함께 커밋합니다)
+!scripts_onbid/geo_centers.json
 
 # 작성 중인 주간 칼럼 메모·초안 (발행 전 원고는 저장소에 두지 않는다)
 /drafts/

@@ -17,14 +17,22 @@ import {
  * 조건은 전부 주소(URL)에 실어 서버 컴포넌트가 Supabase 에서 직접 골라 옵니다.
  * (전체 1만 건을 브라우저로 내리지 않기 위해서입니다.)
  */
-export default function OnbidFilterBar({ filters, total }: { filters: OnbidFilters; total: number }) {
+export default function OnbidFilterBar({
+    filters,
+    total,
+    basePath = '/onbid',
+}: {
+    filters: OnbidFilters;
+    total: number;
+    basePath?: string;
+}) {
     const router = useRouter();
     const [pending, startTransition] = useTransition();
     const [keyword, setKeyword] = useState(filters.q);
 
     const apply = (patch: Partial<OnbidFilters>) => {
         const next: OnbidFilters = { ...filters, ...patch, page: 1 };
-        startTransition(() => router.push(buildOnbidQuery(next), { scroll: false }));
+        startTransition(() => router.push(buildOnbidQuery(next, basePath), { scroll: false }));
     };
 
     const chipClass = (active: boolean) =>

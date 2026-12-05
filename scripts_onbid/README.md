@@ -40,6 +40,7 @@ python scripts_onbid/onbid_scraper.py --detail-limit 200
 |---|---|
 | `--days 30` | 오늘부터 30일 안에 입찰이 있는 물건만 수집 |
 | `--detail-limit 200` | 한 번에 상세(권리·건축물대장)를 보강할 최대 물건 수 |
+| `--geo-limit 250` | 한 번에 지도 좌표(lat/lng)를 채울 최대 물건 수. `0` 이면 끔 |
 | `--max-seconds 1500` | 실행 시간 상한(초). 넘으면 상세 보강을 멈추고 저장 |
 | `--list-max-pages 60` | 목록 청크당 최대 페이지(100건/페이지) |
 | `--dry-run --out FILE` | Supabase 에 쓰지 않고 JSON 으로 저장 |
@@ -63,6 +64,21 @@ python scripts_onbid/onbid_scraper.py --detail-limit 200
    - '임차인없음'은 공매재산명세(`papsInf`)가 있는데 임대차·점유 목록이 비었을 때만 씁니다. 명세가 없으면 '임차정보없음'.
    - `detail.substantive`: 권리·임차·점유·배당요구나 서술문(150자 이상)이 있는 물건. 웹사이트는 이 값이 참이고
      입찰이 끝나지 않은 물건만 검색 색인·광고·사이트맵에 넣습니다(`src/lib/onbid.ts` `isIndexableOnbid`).
+4. **좌표(지도)** — 지도 보기(`/onbid/map`)의 핀 위치. 주소를 V-WORLD → 카카오 REST → 무료 Nominatim
+   순서로 지오코딩해 `lat`/`lng` 에 저장하고, 모두 실패하면 시군구 중심 좌표를 `geo_precision='sigungu'` 로
+   남깁니다. 호출량은 `--geo-limit` 으로 제한하며, 이미 좌표가 있는 물건은 다시 부르지 않습니다.
+   `lat`/`lng` 컬럼이 DB 에 없으면 좌표 저장을 건너뛰고, 웹이 주소 기반 근사 좌표로 지도를 그립니다.
+
+### 좌표 키(선택)
+
+| 환경변수 | 설명 |
+|---|---|
+| `VWORLD_API_KEY` | [V-WORLD](https://www.vworld.kr) 인증키. 한국 지번 주소에 가장 정확합니다. |
+| `KAKAO_REST_API_KEY` | 카카오 디벨로퍼스 **REST API 키**. V-WORLD 실패 시 사용합니다. |
+| `GEOCODE_NOMINATIM` | `1`(기본)/`0`. 무료 Nominatim 폴백 사용 여부(1초에 1회 이하). |
+
+좌표 표를 다시 만들려면(행정구역 개편 반영) `python3 scripts_onbid/build_geo_centers.py` 를 돌립니다.
+`src/lib/onbidGeoData.ts` 와 `scripts_onbid/geo_centers.json` 이 함께 갱신됩니다.
 
 ## 주의 — 공공데이터포털 일일 호출 한도
 
