@@ -28,10 +28,12 @@ const BASE_COLUMNS = [
 
 type GeoMode = 'latlng_precision' | 'latlng' | 'none';
 let geoMode: GeoMode | null = null;
+let geoModeAt = 0;
+const GEO_PROBE_TTL_MS = 10 * 60 * 1000;
 
-/** lat/lng(과 geo_precision) 컬럼이 DB 에 있는지 한 번만 확인합니다. */
+/** lat/lng(과 geo_precision) 컬럼이 DB 에 있는지 확인합니다. 컬럼을 나중에 추가해도 10분 안에 반영됩니다. */
 async function detectGeoColumns(sb: SupabaseClient): Promise<GeoMode> {
-    if (geoMode) return geoMode;
+    if (geoMode && Date.now() - geoModeAt < GEO_PROBE_TTL_MS) return geoMode;
     const candidates: { mode: GeoMode; cols: string }[] = [
         { mode: 'latlng_precision', cols: 'lat, lng, geo_precision' },
         { mode: 'latlng', cols: 'lat, lng' },
@@ -40,12 +42,14 @@ async function detectGeoColumns(sb: SupabaseClient): Promise<GeoMode> {
         const { error } = await sb.from('onbid_items').select(c.cols).limit(1);
         if (!error) {
             geoMode = c.mode;
+            geoModeAt = Date.now();
             return geoMode;
         }
         const missing = error.code === '42703' || /column .* does not exist/i.test(error.message ?? '');
         if (!missing) break;
     }
     geoMode = 'none';
+    geoModeAt = Date.now();
     return geoMode;
 }
 
