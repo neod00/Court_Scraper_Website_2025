@@ -150,8 +150,7 @@ export async function fetchOnbidMapPoints(
         return query.order('bid_end', { ascending: true }).order('cltr_mng_no', { ascending: true });
     };
 
-    const requests = chunks.map(async (values) => {
-        const { data, count, error } = await baseQuery(values).range(0, perSido - 1);
+    const requests = chunks.map(async (values) => {        const { data, count, error } = await baseQuery(values).range(0, perSido - 1);
         if (error) {
             const missing = error.code === '42P01' || /does not exist|schema cache/i.test(error.message ?? '');
             return { rows: [] as OnbidMapRow[], count: 0, error: error.message, missing };
@@ -171,7 +170,25 @@ export async function fetchOnbidMapPoints(
         return { rows, count: total, error: null, missing: false };
     });
 
-    const results = await Promise.all(requests);
+    // 필터 전체 건수(화면 영역과 무관) — 상단 '전체 N건'과 안내 문구에 씁니다.
+    const countQuery = () => {
+        let q = sb.from('onbid_items').select('id', { count: 'exact', head: true }).gte('bid_end', nowStamp);
+        if (chipValues.length > 0) q = q.in('sido', chipValues);
+        if (filters.category && ['토지', '상가', '주거', '기타'].includes(filters.category)) {
+            q = q.eq('category', filters.category);
+        }
+        if (filters.price && /^\d+$/.test(filters.price)) q = q.lte('low_amt', Number(filters.price));
+        if (filters.cond === 'pvct') q = q.eq('pvct_yn', 'Y');
+        if (filters.cond === 'ebr') q = q.eq('has_ebr', true);
+        if (filters.cond === 'under50') q = q.lte('ratio', 50);
+        if (filters.q) {
+            const safe = sanitizeKeyword(filters.q);
+            if (safe) q = q.or(`name.ilike.%${safe}%,addr.ilike.%${safe}%`);
+        }
+        return q;
+    };
+
+    const [results, countResult] = await Promise.all([Promise.all(requests), countQuery()]);
     const failed = results.find((r) => r.error);
     if (failed) {
         return {
@@ -184,6 +201,7 @@ export async function fetchOnbidMapPoints(
             geoColumns: mode !== 'none',
         };
     }
+    const globalTotal = typeof countResult.count === 'number' ? countResult.count : null;
 
     let poolTotal = 0;
     let partial = false;
@@ -259,7 +277,7 @@ export async function fetchOnbidMapPoints(
     return {
         points,
         matched,
-        poolTotal,
+        poolTotal: globalTotal ?? poolTotal,
         partial,
         state: points.length > 0 ? 'ok' : 'empty',
         geoColumns: mode !== 'none',

@@ -10,8 +10,8 @@
  * - 핀을 누르면 물건 요약 팝업(이름·소재지·감정가/최저가/비율·상세 링크)이 열리고,
  *   오른쪽(아래) 목록의 같은 물건이 강조됩니다.
  *
- * 타일은 OpenStreetMap + CARTO Positron — 별도 지도 API 키 없이 동작합니다.
- * 표시 문구는 공개 자료 사실값이며 매수 권유·수익 전망은 쓰지 않습니다.
+ * 타일은 OpenStreetMap 표준 타일(키 없이 동작)을 먹선·크림 톤에 맞게 CSS 필터로
+ * 죽여 썼습니다. 표시 문구는 공개 자료 사실값이며 매수 권유·수익 전망은 쓰지 않습니다.
  */
 import 'leaflet/dist/leaflet.css';
 import './onbid-map.css';
@@ -148,11 +148,10 @@ export default function OnbidMapView({ initial, filters, center, zoom }: Props) 
             attributionControl: true,
         });
         mapRef.current = map;
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            subdomains: 'abcd',
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution:
-                '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자 &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>',
+                '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자',
         }).addTo(map);
         layerRef.current = L.layerGroup().addTo(map);
 
@@ -414,7 +413,7 @@ export default function OnbidMapView({ initial, filters, center, zoom }: Props) 
                                                     <span className="num">{ddayLabel(p.bidEnd)}</span>
                                                     <span>{p.category ?? '기타'}</span>
                                                     {p.ratio != null && <span className="num">감정가 {p.ratio}%</span>}
-                                                    <span>{GEO_LABEL[p.precision].replace(' 중심 근사', '')}</span>
+                                                    <span>{p.precision === 'exact' ? '좌표 확인' : GEO_LABEL[p.precision].replace(' 중심 근사', '')}</span>
                                                 </span>
                                             </span>
                                         </button>

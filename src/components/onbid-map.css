@@ -5,6 +5,11 @@
     font-family: inherit;
 }
 
+/* OSM 표준 타일을 종이 빛으로 — 색만 죽이고 글자는 읽히게 둡니다. */
+.onbid-map .leaflet-tile-pane {
+    filter: grayscale(0.82) sepia(0.14) brightness(1.04) contrast(0.94);
+}
+
 .onbid-map .leaflet-control-attribution {
     background: rgba(250, 247, 236, 0.9);
     border-top: 1px solid #c9c2b4;
@@ -171,8 +176,13 @@
     font-size: 13px;
     font-weight: 800;
     line-height: 1.3;
+    color: #161616;
     text-decoration: underline;
     text-underline-offset: 2px;
+}
+
+.onbid-map .leaflet-container a.onbid-pop .pop-name:hover {
+    color: #8a2b12;
 }
 
 .onbid-pop .pop-addr {

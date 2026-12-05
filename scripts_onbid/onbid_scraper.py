@@ -929,16 +929,29 @@ def geo_fallback(sido: str | None, sigungu: str | None, seed: str) -> tuple[floa
     short = sido_short(sido)
     muni = squash(sigungu)
     regions = table.get("sigungu") or {}
+    shorts = [short] if short else []
+    # 광주·전남 통합 표기: 경계 자료(2013)는 둘이 나뉘어 있습니다.
+    if short == "전남":
+        shorts.append("광주")
+    elif short == "광주":
+        shorts.append("전남")
     center = None
-    if short and muni:
-        center = regions.get(f"{short}|{muni}")
+    for s in shorts:
+        if not muni:
+            continue
+        center = regions.get(f"{s}|{muni}")
         if center is None:
             for k, v in regions.items():
-                if k.startswith(f"{short}|") and k.split("|", 1)[1].startswith(muni):
+                if k.startswith(f"{s}|") and k.split("|", 1)[1].startswith(muni):
                     center = v
                     break
-    if center is None and short:
-        center = (table.get("sido") or {}).get(short)
+        if center is not None:
+            break
+    if center is None:
+        for s in shorts:
+            center = (table.get("sido") or {}).get(s)
+            if center is not None:
+                break
     if not center:
         return None
     lat, lng = float(center[0]), float(center[1])

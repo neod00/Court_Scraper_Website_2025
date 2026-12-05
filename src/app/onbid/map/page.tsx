@@ -59,10 +59,12 @@ export default async function OnbidMapPage({ searchParams }: PageProps) {
                     <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">온비드 공매 지도 검색</h1>
                     <OnbidViewToggle filters={filters} view="map" />
                 </div>
-                <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-[#3A3A3A]">
-                    지도를 옮기면 화면에 보이는 지역의 공매 물건을 그때그때 불러옵니다. 핀에는 최저입찰가를 적었고,
-                    색으로 토지·상가·주거를 구분합니다. 핀을 누르면 감정가 대비 비율과 마감일, 상세 링크가 열립니다.
-                    금액과 권리는 수집 시점 기준이므로 입찰 전 온비드 공고 원문과 감정평가서를 다시 확인해야 합니다.
+                <p className="mt-2 max-w-3xl text-[14px] leading-relaxed text-[#3A3A3A]">
+                    지도를 옮기면 보이는 지역의 공매 물건을 그때그때 불러옵니다. 핀의 숫자는 최저입찰가이고, 색으로
+                    토지·상가·주거를 구분합니다. 핀을 누르면 감정가 대비 비율·마감일·상세 링크가 열립니다.
+                </p>
+                <p className="mt-1.5 text-[12px] text-[#8B8375]">
+                    자료 출처: 공공데이터포털 온비드 물건목록·물건상세·낙찰결과, 건축물대장(건축HUB). 매일 04:00(KST) 갱신.
                 </p>
             </header>
 
