@@ -47,19 +47,28 @@ function kstToday(): string {
     return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 }
 
-/** 제목·원문 앞부분의 낱말로 자산 종류를 나눈다. DB category 는 3종뿐이라 제목·원문을 함께 본다. */
+/** 제목을 먼저 보고, 제목이 애매할 때만 DB category → 원문 앞부분 순서로 자산 종류를 정한다.
+ *  원문에는 채권자 목록·보증금 같은 낱말이 흔히 섞여 있어 원문 낱말을 먼저 보면 유형이 틀린다. */
 export function noticeFaqKind(input: NoticeFaqInput): NoticeFaqKind {
-    const t = `${input.title} ${(input.original_text || '').slice(0, 1500)}`;
-    if (/특허|상표|실용신안|디자인권|지식재산/.test(t)) return 'ip';
-    if (/채권|매출채권|대여금|공사대금|구상권|손해배상청구권|약속어음|어음/.test(t)) return 'bond';
-    if (/주식|주권|지분|출자증권|주주/.test(t) && input.category !== 'real_estate') return 'share';
-    if (input.category === 'vehicle' || /차량|승용차|화물차|승합차|이륜차|오토바이|자동차|버스|트럭|굴삭기|지게차/.test(t)) {
-        // 굴삭기·지게차 같은 건설기계는 차량 등록 대상이 아니므로 기계설비로 본다.
-        if (/굴삭기|지게차|포크레인|크레인|로더|덤프트럭|건설기계/.test(t)) return 'machinery';
-        return 'vehicle';
-    }
-    if (/기계|설비|장치|금형|프레스|공작기계|생산라인|유체동산|집기|비품|재고/.test(t)) return 'machinery';
+    const title = input.title || '';
+    const body = (input.original_text || '').slice(0, 1500);
+    if (/특허|상표|실용신안|디자인권|지식재산/.test(title)) return 'ip';
+    if (/채권|매출채권|대여금|공사대금|구상권|어음/.test(title)) return 'bond';
+    if (/주식|주권|지분|출자증권/.test(title)) return 'share';
+    // 건설기계는 차량 등록 대상이 아니므로 기계설비로 본다.
+    if (/굴삭기|지게차|포크레인|크레인|로더|덤프트럭|건설기계/.test(title)) return 'machinery';
+    if (/차량|자동차|승용차|이륜차|오토바이|화물차|승합차|버스|트럭/.test(title)) return 'vehicle';
+    if (/기계|설비|장치|금형|프레스|공작기계|생산라인|유체동산|집기|비품|재고/.test(title)) return 'machinery';
+
     if (input.category === 'real_estate') return 'real_estate';
+    if (input.category === 'vehicle') return 'vehicle';
+
+    if (/특허|상표|실용신안|지식재산/.test(body)) return 'ip';
+    if (/채권|매출채권|대여금|공사대금|구상권|어음/.test(body)) return 'bond';
+    if (/주식|주권|출자증권/.test(body)) return 'share';
+    if (/굴삭기|지게차|크레인|로더|건설기계/.test(body)) return 'machinery';
+    if (/차량|자동차|승용차|이륜차|화물차|승합차|트럭/.test(body)) return 'vehicle';
+    if (/기계|설비|장치|금형|프레스|유체동산|비품|재고/.test(body)) return 'machinery';
     return 'other';
 }
 
@@ -67,28 +76,34 @@ export function noticeFaqKindLabel(kind: NoticeFaqKind): string {
     return KIND_LABEL[kind];
 }
 
-/** 라벨 바로 뒤(공백·조사 허용)에 나오는 첫 금액을 읽는다. 금액이 없으면 null. */
+/** 라벨 뒤 가까운 곳의 첫 금액을 읽는다. 라벨을 우선순위 순서로 보고, 같은 라벨이 여러 번이면 가장 가까운 값을 쓴다. */
 function amountNearLabel(text: string, labels: string[], window = 40): number | null {
-    const labelPositions = [...text.matchAll(new RegExp(`(?:${labels.join('|')})`, 'g'))].map((m) => m.index ?? -1);
-    if (labelPositions.length === 0) return null;
-    for (const m of text.matchAll(/(\d{1,3}(?:,\d{3})+|\d{4,})\s*원?/g)) {
-        const n = Number(m[1].replace(/,/g, ''));
-        if (!(n >= 10_000)) continue;
-        const at = m.index ?? -1;
-        if (labelPositions.some((p) => at > p && at - p <= window)) return n;
+    for (const label of labels) {
+        const labelPositions = [...text.matchAll(new RegExp(`(?:${label})`, 'g'))].map((m) => m.index ?? -1);
+        if (labelPositions.length === 0) continue;
+        for (const m of text.matchAll(/(\d{1,3}(?:,\d{3})+|\d{4,})\s*원?/g)) {
+            const n = Number(m[1].replace(/,/g, ''));
+            if (!(n >= 10_000)) continue;
+            const at = m.index ?? -1;
+            const gaps = labelPositions.filter((p) => at > p && at - p <= window).map((p) => at - p);
+            if (gaps.length > 0) return n;
+        }
     }
     return null;
 }
 
-/** '보증금은 최저매각가격의 10%' 같은 표기에서 라벨 뒤 첫 비율을 읽는다. */
-function percentNearLabel(text: string, labels: string[], window = 40): number | null {
-    const labelPositions = [...text.matchAll(new RegExp(`(?:${labels.join('|')})`, 'g'))].map((m) => m.index ?? -1);
-    if (labelPositions.length === 0) return null;
-    for (const m of text.matchAll(/(\d{1,3})\s*%/g)) {
-        const n = Number(m[1]);
-        if (!(n > 0 && n <= 100)) continue;
-        const at = m.index ?? -1;
-        if (labelPositions.some((p) => at > p && at - p <= window)) return n;
+/** '보증금은 최저매각가격의 10%' 같은 표기에서 라벨 뒤 첫 비율을 읽는다. 라벨 우선순위 순서로 본다. */
+function percentNearLabel(text: string, labels: string[], window = 30): number | null {
+    for (const label of labels) {
+        const labelPositions = [...text.matchAll(new RegExp(`(?:${label})`, 'g'))].map((m) => m.index ?? -1);
+        if (labelPositions.length === 0) continue;
+        for (const m of text.matchAll(/(\d{1,3})\s*[%％]/g)) {
+            const n = Number(m[1]);
+            if (!(n > 0 && n <= 100)) continue;
+            const at = m.index ?? -1;
+            const gaps = labelPositions.filter((p) => at > p && at - p <= window).map((p) => at - p);
+            if (gaps.length > 0) return n;
+        }
     }
     return null;
 }
