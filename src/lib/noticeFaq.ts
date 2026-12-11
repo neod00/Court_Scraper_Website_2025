@@ -34,7 +34,7 @@ export interface NoticeFact {
 const KIND_LABEL: Record<NoticeFaqKind, string> = {
     real_estate: '부동산',
     vehicle: '차량',
-    machinery: '기계설비·유통동산',
+    machinery: '기계설비·유체동산',
     bond: '채권',
     share: '주식·지분',
     ip: '특허·상표',
