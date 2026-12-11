@@ -11,6 +11,7 @@ import {
     type VehicleKind,
     type VehicleUse,
 } from '@/lib/acquisitionTax';
+import ToolGuide from '@/components/calc/ToolGuide';
 
 type PropertyType = 'house' | 'building' | 'farmland';
 
@@ -319,82 +320,97 @@ export default function AcquisitionTaxPage() {
                 </div>
             </div>
 
-            <section className="mt-12" aria-labelledby="how-heading">
-                <h2 id="how-heading" className="text-xl font-bold text-[#161616] mb-4">계산 방법</h2>
-                <ol className="list-decimal list-inside space-y-2 text-[#2E2B27] leading-relaxed">
-                    <li><strong>과세표준</strong>은 실제 매수대금(낙찰가)입니다. 관재인 매각과 경매 모두 실제 지급액을 씁니다.</li>
-                    <li><strong>취득세</strong>는 과세표준에 세율을 곱합니다. 1주택 6억~9억 원 구간은 (취득가액 × 2/3억 − 3)% 산식으로 세율이 1%에서 3%까지 올라갑니다.</li>
-                    <li><strong>지방교육세</strong>는 일반세율 주택이면 취득세의 10%, 중과 주택이면 취득가액의 0.4%, 상가·토지는 0.4%, 농지는 0.2%입니다.</li>
-                    <li><strong>농어촌특별세</strong>는 전용 85㎡ 이하 주택이면 비과세입니다. 85㎡ 초과 주택은 일반 0.2%, 8% 중과 0.6%, 12% 중과 1.0%이고 상가·토지·농지는 0.2%입니다.</li>
-                </ol>
-            </section>
-
-            <section className="mt-10" aria-labelledby="table-heading">
-                <h2 id="table-heading" className="text-xl font-bold text-[#161616] mb-4">주택 취득세 총 부담률표 (개인·유상취득)</h2>
-                <div className="overflow-x-auto rounded-none border border-[#161616] bg-[#FAF7EC]">
-                    <table className="w-full text-sm">
-                        <thead className="bg-[#F4F0E6] text-[#3A3A3A]">
-                            <tr>
-                                <th scope="col" className="text-left px-4 py-3 font-medium">구분</th>
-                                <th scope="col" className="text-right px-4 py-3 font-medium">85㎡ 이하</th>
-                                <th scope="col" className="text-right px-4 py-3 font-medium">85㎡ 초과</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {RATE_TABLE.map((row) => (
-                                <tr key={row.label} className="border-t border-[#C9C2B4]">
-                                    <th scope="row" className="text-left px-4 py-3 font-normal text-[#161616]">{row.label}</th>
-                                    <td className="text-right px-4 py-3 text-[#161616]">{row.small}</td>
-                                    <td className="text-right px-4 py-3 text-[#161616]">{row.large}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-                <p className="text-xs text-[#57534E] mt-2">
-                    취득세·지방교육세·농어촌특별세를 합친 값입니다. 비조정대상지역 2주택은 1주택과 같은 일반세율을 씁니다.
-                    상가·오피스텔·토지는 4.6%, 농지는 3.4%입니다.
-                </p>
-            </section>
-
-            <section className="mt-10" aria-labelledby="example-heading">
-                <h2 id="example-heading" className="text-xl font-bold text-[#161616] mb-4">계산 예시</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-[#2E2B27] leading-relaxed">
-                    <div className="rounded-none border border-[#161616] bg-[#FAF7EC] p-5">
-                        <p className="font-semibold text-[#161616] mb-2">무주택자가 7억 5천만 원 아파트(84㎡)를 낙찰</p>
-                        <p>세율은 (7.5 × 2/3 − 3) = 2%입니다. 취득세 1,500만 원, 지방교육세 150만 원, 농어촌특별세 비과세로 합계 1,650만 원입니다.</p>
+            <ToolGuide
+                checkedAt={RULES_CHECKED_AT}
+                how={
+                    <>
+                        <ol className="list-decimal pl-5 space-y-2">
+                            <li><strong>과세표준</strong>은 실제 매수대금(낙찰가·매매대금)입니다. 관재인 매각과 법원 경매 모두 실제로 지급한 금액을 씁니다.</li>
+                            <li><strong>취득세</strong> = 과세표준 × 세율. 1주택 6억 원 초과 9억 원 이하 구간은 (취득가액 × 2/3억 − 3)% 산식으로 세율이 1%에서 3%까지 올라갑니다.</li>
+                            <li><strong>지방교육세</strong>는 일반세율 주택이면 취득세의 10%, 중과 주택이면 취득가액의 0.4%, 상가·토지는 0.4%, 농지는 0.2%입니다.</li>
+                            <li><strong>농어촌특별세</strong>는 전용 85㎡ 이하 주택이면 비과세입니다. 85㎡ 초과 주택은 일반 0.2%, 8% 중과 0.6%, 12% 중과 1.0%이고 상가·토지·농지는 0.2%입니다.</li>
+                            <li><strong>차량</strong>은 지방교육세·농어촌특별세 없이 취득세만 붙습니다. 비영업용 경자동차는 산출세액 중 75만 원까지 감면됩니다.</li>
+                        </ol>
+                        <div className="pt-2">
+                            <h3 className="text-base font-bold text-[#161616] mb-3">주택 취득세 총 부담률표 (개인·유상취득)</h3>
+                            <div className="overflow-x-auto border border-[#161616] bg-[#FAF7EC]">
+                                <table className="w-full text-sm">
+                                    <caption className="sr-only">주택 취득 시 취득세·지방교육세·농어촌특별세를 합친 총 부담률</caption>
+                                    <thead className="bg-[#F4F0E6] text-[#3A3A3A]">
+                                        <tr>
+                                            <th scope="col" className="text-left px-4 py-3 font-medium">구분</th>
+                                            <th scope="col" className="text-right px-4 py-3 font-medium">85㎡ 이하</th>
+                                            <th scope="col" className="text-right px-4 py-3 font-medium">85㎡ 초과</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {RATE_TABLE.map((row) => (
+                                            <tr key={row.label} className="border-t border-[#C9C2B4]">
+                                                <th scope="row" className="text-left px-4 py-3 font-normal text-[#161616]">{row.label}</th>
+                                                <td className="text-right px-4 py-3 text-[#161616]">{row.small}</td>
+                                                <td className="text-right px-4 py-3 text-[#161616]">{row.large}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p className="text-xs text-[#57534E] mt-2">
+                                비조정대상지역 2주택은 1주택과 같은 일반세율을 씁니다. 상가·오피스텔·토지는 4.6%, 농지는 3.4%입니다.
+                            </p>
+                        </div>
+                    </>
+                }
+                basis={
+                    <>
+                        <p>
+                            세율은 지방세법 제11조(부동산 취득세율)·제12조(차량)·제13조의2(주택 중과)·제151조(지방교육세),
+                            농어촌특별세법 제5조, 지방세특례제한법 제67조(경차 감면)를 기준으로 정리했습니다.
+                            조정대상지역 지정 여부는 국토교통부 고시로 바뀌므로 취득일 기준으로 확인해야 합니다.
+                        </p>
+                        <p>
+                            과세표준을 실제 지급 대금으로 보는 것은 관재인 매각·법원 경매 모두 유상취득이기 때문입니다.
+                            신고·납부 기한(취득일부터 60일 이내)과 감면 적용기한은 취득 시점의 법령을 따릅니다.
+                        </p>
+                    </>
+                }
+                sources={[
+                    { title: '국가법령정보센터 — 지방세법', href: 'https://www.law.go.kr/법령/지방세법' },
+                    { title: '국가법령정보센터 — 농어촌특별세법', href: 'https://www.law.go.kr/법령/농어촌특별세법' },
+                    { title: '국가법령정보센터 — 지방세특례제한법', href: 'https://www.law.go.kr/법령/지방세특례제한법' },
+                    { title: '위택스 — 지방세 안내·모의계산', href: 'https://www.wetax.go.kr' },
+                ]}
+                example={
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm leading-relaxed">
+                        <div className="border border-[#161616] bg-[#FAF7EC] p-5">
+                            <p className="font-bold text-[#161616] mb-2">무주택자가 7억 5천만 원 아파트(84㎡)를 낙찰</p>
+                            <p>세율은 (7.5 × 2/3 − 3) = 2%입니다. 취득세 1,500만 원, 지방교육세 150만 원, 농어촌특별세 비과세로 합계 1,650만 원입니다.</p>
+                        </div>
+                        <div className="border border-[#161616] bg-[#FAF7EC] p-5">
+                            <p className="font-bold text-[#161616] mb-2">관재인 매각으로 3억 원 상가를 매수</p>
+                            <p>취득세 4% 1,200만 원, 지방교육세 0.4% 120만 원, 농어촌특별세 0.2% 60만 원으로 합계 1,380만 원입니다.</p>
+                        </div>
+                        <div className="border border-[#161616] bg-[#FAF7EC] p-5">
+                            <p className="font-bold text-[#161616] mb-2">비영업용 승용차를 1,200만 원에 낙찰</p>
+                            <p>승용차 비영업용 세율 7%로 취득세 84만 원입니다. 지방교육세와 농어촌특별세는 붙지 않습니다.</p>
+                        </div>
+                        <div className="border border-[#161616] bg-[#FAF7EC] p-5">
+                            <p className="font-bold text-[#161616] mb-2">비영업용 경차를 1,200만 원에 낙찰</p>
+                            <p>경자동차 세율 4%로 산출세액은 48만 원이고, 75만 원 한도 감면이 적용되어 납부할 취득세는 0원입니다.</p>
+                        </div>
                     </div>
-                    <div className="rounded-none border border-[#161616] bg-[#FAF7EC] p-5">
-                        <p className="font-semibold text-[#161616] mb-2">관재인 매각으로 3억 원 상가를 매수</p>
-                        <p>취득세 4% 1,200만 원, 지방교육세 120만 원, 농어촌특별세 60만 원으로 합계 1,380만 원입니다.</p>
-                    </div>
-                </div>
-            </section>
-
-            <section className="mt-10" aria-labelledby="faq-heading">
-                <h2 id="faq-heading" className="text-xl font-bold text-[#161616] mb-4">자주 묻는 질문</h2>
-                <div className="space-y-3">
-                    {FAQ.map((item) => (
-                        <details key={item.q} className="rounded-none border border-[#161616] bg-[#FAF7EC] p-5">
-                            <summary className="font-semibold text-[#161616] cursor-pointer">{item.q}</summary>
-                            <p className="mt-3 text-sm text-[#2E2B27] leading-relaxed">{item.a}</p>
-                        </details>
-                    ))}
-                </div>
-            </section>
-
-            <section className="mt-10 bg-[#F6F1C4] rounded-none p-6 border border-[#161616]" aria-labelledby="limit-heading">
-                <h2 id="limit-heading" className="text-base font-bold text-[#161616] mb-3">근거 법령과 계산하지 않는 것</h2>
-                <p className="text-sm text-[#161616] leading-relaxed mb-3">
-                    지방세법 제11조·제12조·제13조의2·제151조, 농어촌특별세법 제5조, 지방세특례제한법 제67조를 기준으로 {RULES_CHECKED_AT}에 확인했습니다.
-                    실제 신고세액은 관할 시·군·구 세무부서가 정합니다.
-                </p>
-                <ul className="text-sm text-[#161616] space-y-1">
-                    <li>• 법인 취득, 상속·증여, 생애최초 주택 감면, 일시적 2주택 등 예외는 계산하지 않습니다.</li>
-                    <li>• 조정대상지역은 국토교통부 고시로 바뀌므로 취득일 기준 지정 여부를 확인해야 합니다.</li>
-                    <li>• 법령이 바뀌면 결과가 달라집니다. 위택스(wetax.go.kr)와 국가법령정보센터(law.go.kr)에서 확인하세요.</li>
-                </ul>
-            </section>
+                }
+                faq={FAQ}
+                excludes={[
+                    '법인 취득, 상속·증여, 생애최초 주택 감면, 일시적 2주택 등 예외는 계산하지 않습니다.',
+                    '조정대상지역 지정 여부와 주택 수 판정은 직접 확인해야 합니다(분양권·입주권·주거용 오피스텔 포함 여부 등).',
+                    '등기비용, 중개보수, 채권 매입, 보유세·양도소득세는 포함하지 않습니다.',
+                ]}
+                related={[
+                    { href: '/tools/bid-calculator', label: '입찰가 계산기' },
+                    { href: '/tools/vehicle-transfer', label: '차량 이전비 계산기' },
+                    { href: '/category/real-estate', label: '부동산 매각 공고 보기' },
+                ]}
+            />
 
             <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/tools/bid-calculator" className="inline-flex items-center gap-2 bg-[#E9E4D8] text-[#2E2B27] px-5 py-3 rounded-none font-medium hover:bg-[#DCD6C8]">

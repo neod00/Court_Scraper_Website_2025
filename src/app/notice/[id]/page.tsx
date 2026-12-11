@@ -323,7 +323,12 @@ export default async function NoticeDetail({ params }: PageProps) {
                         title: safeTitle,
                         category: notice.category || '기타',
                         court_name: notice.court_name || notice.department || '대한민국 법원',
-                        date_posted: notice.date_posted || ''
+                        date_posted: notice.date_posted || '',
+                        department: notice.department,
+                        expiry_date: notice.expiry_date,
+                        original_text: originalText,
+                        rounds,
+                        phone: notice.phone,
                     }} />
 
                     {/* Related reading */}

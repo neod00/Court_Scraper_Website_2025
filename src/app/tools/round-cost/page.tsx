@@ -1,11 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { houseTax, nonHouseTax } from '@/lib/acquisitionTax';
 import { CALC_RULES_CHECKED_AT, parsePriceList, roundPrices } from '@/lib/calcRules';
-import { Choice, Explain, Faq, Field, Limits, MoneyInput, NumberInput, Panels, Related, EmptyResult, ToolHeader, digits, shortWonText, withComma } from '@/components/calc/CalcUI';
+import { Choice, Field, MoneyInput, NumberInput, Panels, EmptyResult, ToolHeader, digits, shortWonText, withComma } from '@/components/calc/CalcUI';
+import ToolGuide from '@/components/calc/ToolGuide';
 
 type Kind = 'house' | 'building' | 'farmland';
 
@@ -35,12 +37,6 @@ function RoundCost() {
     });
 
     return (
-        <div className="max-w-5xl mx-auto px-4 py-8">
-            <ToolHeader
-                title="회차별 총비용 비교"
-                intro="회생·파산 매각 공고는 유찰될 때마다 최저입찰가가 내려갑니다. 회차마다 최저가에 취득세와 기타 비용을 더한 총비용을 나란히 놓고, 몇 회차에서 예산에 들어오는지 봅니다."
-                checked={CALC_RULES_CHECKED_AT}
-            />
             <Panels
                 input={
                     <>
@@ -96,26 +92,71 @@ function RoundCost() {
                     )
                 }
             />
-            <Explain id="how" title="계산 방법">
-                <p>회차마다 최저입찰가로 낙찰된다고 가정하고, 그 가격에 대한 취득세·지방교육세·농어촌특별세를 <a href="/tools/acquisition-tax" className="underline">취득세 계산기</a>와 같은 규칙으로 더한 뒤 기타 비용을 합칩니다.</p>
-                <p>인하율로 계산할 때는 직전 회차 최저가에서 같은 비율을 계속 뺍니다(정률 인하). 공고마다 인하 방식이 다르므로 가능하면 공고 금액을 그대로 붙여 넣으세요.</p>
-            </Explain>
-            <Explain id="faq" title="자주 묻는 질문">
-                <Faq items={[
-                    { q: '마지막 회차까지 기다리면 가장 싸게 살 수 있나요?', a: '앞 회차에서 누군가 낙찰받으면 뒤 회차는 열리지 않습니다. 법원은 낙찰 여부를 공개하지 않으므로 회차마다 관재인 사무실에 진행 여부를 확인해야 합니다.' },
-                    { q: '최저가보다 높게 써야 하나요?', a: '최저입찰가 이상이면 응찰할 수 있고, 같은 회차에 여러 명이 응찰하면 가장 높은 금액이 낙찰됩니다. 경쟁이 예상되면 최저가보다 높게 쓰는 것이 일반적입니다.' },
-                ]} />
-            </Explain>
-            <Limits items={['다주택 중과·조정대상지역은 반영하지 않습니다(취득세 계산기에서 따로 확인).', '부가가치세가 별도인 공고는 그 금액을 기타 비용에 넣어야 합니다.']} />
-            <Related links={[{ href: '/tools/acquisition-tax', label: '취득세 계산기' }, { href: '/tools/bid-deposit', label: '입찰보증금·잔금 계산기' }, { href: '/tools/bid-calculator', label: '입찰가 계산기' }]} />
-        </div>
+
     );
 }
 
 export default function RoundCostPage() {
+    // 계산기 패널만 useSearchParams 를 쓰므로 Suspense 안에 두고, 제목·설명·계산 방법은
+    // 서버에서 미리 그려 검색엔진과 첫 방문자가 내용 없는 화면을 만나지 않게 한다.
     return (
-        <Suspense fallback={null}>
-            <RoundCost />
-        </Suspense>
+        <div className="max-w-5xl mx-auto px-4 py-8">
+            <ToolHeader
+                title="회차별 총비용 비교"
+                intro="회생·파산 매각 공고는 유찰될 때마다 최저입찰가가 내려갑니다. 회차마다 최저가에 취득세와 기타 비용을 더한 총비용을 나란히 놓고, 몇 회차에서 예산에 들어오는지 봅니다."
+                checked={CALC_RULES_CHECKED_AT}
+            />
+            <Suspense fallback={<p className="border border-[#161616] bg-[#FAF7EC] p-6 text-sm leading-relaxed">계산기를 불러오는 중입니다. 회차별 최저입찰가와 기타 비용을 넣으면 총비용을 비교할 수 있습니다. 잠시 후에도 보이지 않으면 새로 고침해 주세요.</p>}>
+                <RoundCost />
+            </Suspense>
+            <ToolGuide
+                checkedAt={CALC_RULES_CHECKED_AT}
+                how={
+                    <>
+                        <p>회차마다 그 회차 최저입찰가로 낙찰된다고 가정하고, 최저가에 취득세·지방교육세·농어촌특별세를 더한 뒤 기타 비용(명도·수리·등기 등)을 합쳐 총비용을 구합니다.</p>
+                        <p>취득세는 <Link href="/tools/acquisition-tax" className="text-[#1F3D7A] underline">취득세 계산기</Link>와 같은 규칙을 씁니다. 주택은 1주택·비조정대상지역·85㎡ 이하 기준이고, 상가·토지는 4.6%, 농지는 3.4%입니다.</p>
+                        <p>인하율로 계산할 때는 직전 회차 최저가에서 같은 비율을 계속 빼는 정률 인하입니다. 정액 인하나 다른 비율을 쓰는 공고도 있으므로, 가능하면 공고 회차표의 금액을 그대로 붙여 넣는 편이 정확합니다.</p>
+                        <p>표시되는 퍼센트는 1회차 최저가 대비 비율입니다. 2회차 이후는 앞 회차가 유찰되어야 열립니다.</p>
+                    </>
+                }
+                basis={
+                    <>
+                        <p>
+                            취득세 부분은 지방세법 제11조와 농어촌특별세법 제5조, 지방교육세는 지방세법 제151조를 기준으로 한 취득세 계산 규칙을 그대로 씁니다.
+                            회차별 최저입찰가와 인하 방식은 법령이 아니라 각 공고가 정하는 매각 조건이므로, 공고 원문(회차표)이 기준입니다.
+                        </p>
+                        <p>
+                            공고 상세의 회차표에서 넘어오면 금액이 자동으로 채워집니다. 회차표를 읽지 못한 공고는 최저가와 인하율을 직접 넣어 비교해야 합니다.
+                        </p>
+                    </>
+                }
+                sources={[
+                    { title: '국가법령정보센터 — 지방세법', href: 'https://www.law.go.kr/법령/지방세법' },
+                    { title: '국가법령정보센터 — 농어촌특별세법', href: 'https://www.law.go.kr/법령/농어촌특별세법' },
+                    { title: '/tools/acquisition-tax — 같은 세율 규칙의 취득세 계산기', href: '/tools/acquisition-tax' },
+                ]}
+                example={
+                    <div className="border border-[#161616] bg-[#FAF7EC] p-5 text-sm leading-relaxed">
+                        <p className="font-bold text-[#161616] mb-2">1회차 최저가 3,949,580원인 상가, 회차당 20% 인하</p>
+                        <p>2회차 3,159,664원 · 3회차 2,527,731원 · 4회차 2,022,184원으로 내려갑니다.</p>
+                        <p className="mt-2">취득세 등 4.6%와 기타 비용을 0원으로 두면 총비용은 1회차 413만 1,260원, 2회차 330만 5,007원, 3회차 264만 4,005원, 4회차 211만 5,203원입니다. 회차가 하나 내려갈 때마다 총비용이 약 62만~72만 원씩 줄어듭니다.</p>
+                    </div>
+                }
+                faq={[
+                    { q: '마지막 회차까지 기다리면 가장 싸게 살 수 있나요?', a: '앞 회차에서 누군가 낙찰받으면 뒤 회차는 열리지 않습니다. 법원은 낙찰 여부를 공개하지 않으므로 회차마다 관재인 사무실에 진행 여부를 확인해야 합니다.' },
+                    { q: '최저가보다 높게 써야 하나요?', a: '최저입찰가 이상이면 응찰할 수 있고, 같은 회차에 여러 명이 응찰하면 가장 높은 금액이 낙찰됩니다. 경쟁이 예상되면 최저가보다 높게 쓰는 것이 일반적입니다.' },
+                ]}
+                excludes={[
+                    '다주택 중과·조정대상지역·85㎡ 초과 농어촌특별세는 반영하지 않습니다(취득세 계산기에서 따로 확인).',
+                    '부가가치세가 별도인 공고는 그 금액을 기타 비용에 넣어야 합니다.',
+                    '앞 회차의 낙찰 여부, 입찰 경쟁, 유찰 가능성은 계산에 들어가지 않습니다.',
+                ]}
+                related={[
+                    { href: '/tools/acquisition-tax', label: '취득세 계산기' },
+                    { href: '/tools/bid-deposit', label: '입찰보증금·잔금 계산기' },
+                    { href: '/tools/bid-calculator', label: '입찰가 계산기' },
+                ]}
+            />
+        </div>
     );
 }
