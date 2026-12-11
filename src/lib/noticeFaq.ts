@@ -133,7 +133,24 @@ export function buildNoticeFaq(input: NoticeFaqInput): NoticeFaqFacts {
     const faceAmount = amountNearLabel(text, ['액면가액|액면금액|액면|채권금액']);
     const firstRound = rounds?.[0]?.price ?? null;
     const lastRound = rounds ? rounds[rounds.length - 1].price : null;
-    const depositRate = percentNearLabel(text, ['입찰보증금', '매수신청보증금', '보증금']);
+    // 보증금 비율은 표기가 제각각이라(입찰가의 10%, 보증금 10% (최저입찰가 기준) …) 명시적 패턴을 먼저 본다.
+    // '잔금 매매금액의 90%'처럼 다른 항목의 비율을 보증금으로 오독하지 않게 하는 장치다.
+    const depositRate = (() => {
+        const patterns = [
+            /입찰가의\s*(\d{1,3})\s*[%％]/,
+            /입찰보증금[^%\n]{0,12}?(\d{1,3})\s*[%％]/,
+            /최저(?:입찰|매각)가(?:격)?의\s*(\d{1,3})\s*[%％]/,
+            /참가보증금[^%\n]{0,12}?(\d{1,3})\s*[%％]/,
+        ];
+        for (const re of patterns) {
+            const m = text.match(re);
+            if (m) {
+                const n = Number(m[1]);
+                if (n > 0 && n <= 50) return n;
+            }
+        }
+        return percentNearLabel(text, ['입찰보증금', '매수신청보증금', '보증금'], 20);
+    })();
 
     // 다음 입찰 기일: 회차표 일정 중 오늘 이후 첫 날짜.
     const nextRound = rounds?.find((r) => {
