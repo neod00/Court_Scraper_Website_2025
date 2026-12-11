@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const price = item.low_amt ? `최저입찰가 ${formatKrw(item.low_amt)}` : '최저입찰가 정보 없음';
     const ratio = item.ratio != null ? `(감정가 대비 ${item.ratio}%)` : '';
     return {
-        title: `${item.name.replace(/\s+/g, ' ').trim()} 공매 | 로옥션`,
+        title: `${item.name.replace(/\s+/g, ' ').trim()} 공매`,
         description: `${shortAddress(item)} 온비드 공매 물건. ${price}${ratio}, 입찰 ${formatBidWindow(item.bid_start, item.bid_end)}. 감정평가금액, 입찰보증금·취득세 참고치, 권리·임차 표시, 최근 60일 지역 낙찰가율을 정리했습니다.`,
         alternates: { canonical: `/onbid/${item.cltr_mng_no}` },
         robots: { index: isIndexableOnbid(item), follow: true },
@@ -152,7 +152,7 @@ export default async function OnbidDetailPage({ params }: PageProps) {
             title: '임차·점유',
             value: detail.enriched ? (
                 <>
-                    임차 {lease ?? '-'}
+                    {lease ?? '-'}
                     {leases.length > 0 ? ` · 보증금 합계 ${formatKrw(leaseDeposit)}` : ''}
                     {ocpy.length > 0 ? ` · 점유 ${ocpy.length}건` : ''}
                 </>
@@ -171,7 +171,11 @@ export default async function OnbidDetailPage({ params }: PageProps) {
         },
         {
             title: '배당요구',
-            value: detail.enriched ? `공개 자료 ${detail.dtbt_cnt ?? dtbt.length}건` : '수집 전',
+            value: detail.enriched
+                ? (detail.dtbt_cnt ?? dtbt.length) > 0
+                    ? `공개 자료 ${detail.dtbt_cnt ?? dtbt.length}건`
+                    : '공개 자료에 기재 없음'
+                : '수집 전',
             check: detail.enriched ? (
                 <>
                     배당요구 채권자·청구금액은 공고 시점 공개 값입니다. 실제 배당 순위와 금액은 법원 절차에서 정해지므로
@@ -208,8 +212,8 @@ export default async function OnbidDetailPage({ params }: PageProps) {
             ),
             check: (
                 <>
-                    입찰보증금 납부 방법, 잔금 기한, 제출 서류는 공고마다 다릅니다. 매수자 부담 항목은{' '}
-                    {item.evc_target || '공고 원문 참조'}으로 표시되어 있으니 온비드 공고 원문에서 확인합니다.
+                    입찰보증금 납부 방법, 잔금 기한, 제출 서류는 공고마다 다릅니다. 매수자 부담 항목({item.evc_target || '공고 원문 참조'})도
+                    온비드 공고 원문에서 확인합니다.
                 </>
             ),
         },

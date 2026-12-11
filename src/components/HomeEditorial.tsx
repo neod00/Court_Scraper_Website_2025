@@ -102,16 +102,16 @@ export default function HomeEditorial({ today, active, weekNew, roundReady, cour
                     </div>
                     <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
                         {[
-                            { label: '법원 게시 중', value: active },
-                            { label: '이번 주 새 공고(7일)', value: weekNew },
-                            { label: '원문·회차표 정리', value: roundReady },
-                            { label: '공고가 있는 법원', value: courtCount },
+                            { label: '법원 게시 중', value: active, unit: '건' },
+                            { label: '이번 주 새 공고(7일)', value: weekNew, unit: '건' },
+                            { label: '원문·회차표 정리', value: roundReady, unit: '건' },
+                            { label: '공고가 있는 법원', value: courtCount, unit: '곳' },
                         ].map((s) => (
                             <div key={s.label}>
                                 <dt className="text-[11.5px] font-semibold text-[#3A3A3A]">{s.label}</dt>
                                 <dd className="num text-[23px] font-extrabold leading-tight tracking-[-0.03em]">
                                     {s.value.toLocaleString('ko-KR')}
-                                    <span className="text-[13px] font-bold">건</span>
+                                    <span className="text-[13px] font-bold">{s.unit}</span>
                                 </dd>
                             </div>
                         ))}
