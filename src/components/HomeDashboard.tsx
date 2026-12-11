@@ -3,6 +3,7 @@
 // 작성일·공고만료일이다(2026-11-11). 원문 회차표는 '앞 회차 유찰 시' 조건이 붙은 참고 정보로만 쓴다.
 // 모션: 상단 만료 티커, 숫자 올라가기, 회차 막대 자라기, 구역 떠오르기 — '동작 줄이기' 설정이면 모두 꺼진다(globals.css).
 import Link from 'next/link';
+import HomeEditorial from '@/components/HomeEditorial';
 import UpcomingList from '@/components/UpcomingList';
 import { formatPhone } from '@/components/NoticeBoardRows';
 import { toBoardItems } from '@/lib/noticeBoard';
@@ -128,6 +129,8 @@ export default async function HomeDashboard() {
 
     const recent = all.slice(0, 8);
     const searchCourts = COURT_LIST.filter((c) => stats.byCourt.some(([name]) => name === c.name));
+    // 서비스 소개 블록에 쓰는 수치 — 화면 노출면과 같은 noticeIndex 값이다.
+    const roundReady = active.filter((n) => n.rounds && n.rounds.length >= 2).length;
 
     return (
         <div className="max-w-6xl mx-auto -mt-8">
@@ -219,6 +222,18 @@ export default async function HomeDashboard() {
             </section>
 
             <div className="flex flex-col gap-16 pt-12 pb-4">
+                <Reveal>
+                    <HomeEditorial
+                        today={today}
+                        active={active.length}
+                        weekNew={recentRows.length}
+                        roundReady={roundReady}
+                        courtCount={stats.byCourt.length}
+                        latestDate={stats.latestDate}
+                        types={types.map((t) => ({ name: t.name, slug: t.slug, count: t.active }))}
+                    />
+                </Reveal>
+
                 <Reveal><UpcomingList recent={recentItems} prep={prepItems} /></Reveal>
 
                 {/* 02 자산 유형별 */}

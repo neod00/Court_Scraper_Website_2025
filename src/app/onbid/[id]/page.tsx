@@ -124,6 +124,110 @@ export default async function OnbidDetailPage({ params }: PageProps) {
               ? 'border-[#1F3D7A] text-[#1F3D7A]'
               : 'border-[#161616] text-[#161616]';
 
+    // '이 물건에서 확인할 것' — 공개 자료에 적힌 이 물건의 값과, 입찰 전 원문에서 대조할 항목을 짝지어 보여 준다.
+    // 물건마다 값이 달라 같은 틀의 빈 페이지가 되지 않고, 매수 권유 없이 확인 방법만 적는다.
+    const leaseDeposit = leases.reduce((sum, l) => sum + (l.dep || 0), 0);
+    const checks: { title: string; value: React.ReactNode; check: React.ReactNode }[] = [
+        {
+            title: '권리관계',
+            value: detail.enriched ? (
+                <>
+                    말소기준권리 {detail.earliest_right ? formatYmd(detail.earliest_right) : '공개 자료에 기재 없음'} · 등기 권리{' '}
+                    {rights.length}건
+                </>
+            ) : (
+                '공매재산명세 수집 전'
+            ),
+            check: detail.enriched ? (
+                <>
+                    등기사항전부증명서에서 말소기준권리의 순위와 그 뒤 등기를 확인합니다. 임차인의 전입일·확정일자와
+                    비교해야 대항력을 따질 수 있습니다. 제외 권리: {detail.paps?.ersr || '기재 없음'}
+                    {detail.paps?.stty ? ` · 법정지상권: ${detail.paps.stty}` : ''}
+                </>
+            ) : (
+                <>이 물건의 등기·말소기준권리는 아직 수집되지 않았습니다. 온비드 공고 원문의 공매재산명세와 등기사항전부증명서로 직접 확인해야 합니다.</>
+            ),
+        },
+        {
+            title: '임차·점유',
+            value: detail.enriched ? (
+                <>
+                    임차 {lease ?? '-'}
+                    {leases.length > 0 ? ` · 보증금 합계 ${formatKrw(leaseDeposit)}` : ''}
+                    {ocpy.length > 0 ? ` · 점유 ${ocpy.length}건` : ''}
+                </>
+            ) : (
+                '수집 전'
+            ),
+            check: detail.enriched ? (
+                <>
+                    전입일이 말소기준권리({detail.earliest_right ? formatYmd(detail.earliest_right) : '미확인'})보다
+                    빠른 임차인이 있으면 보증금 인수 여부를 공고 조건에서 확인해야 합니다. 점유 부분과 현황조사 내용도
+                    함께 봐야 합니다.
+                </>
+            ) : (
+                <>임차 내역은 공개 자료에 없습니다. 현장 점유 상황은 온비드 현황조사와 공고문에서 확인합니다.</>
+            ),
+        },
+        {
+            title: '배당요구',
+            value: detail.enriched ? `공개 자료 ${detail.dtbt_cnt ?? dtbt.length}건` : '수집 전',
+            check: detail.enriched ? (
+                <>
+                    배당요구 채권자·청구금액은 공고 시점 공개 값입니다. 실제 배당 순위와 금액은 법원 절차에서 정해지므로
+                    입찰 전 공고 원문과 채권자 목록을 대조해야 합니다.
+                </>
+            ) : (
+                <>배당요구 내역은 공개 자료에 없습니다. 공매공고안과 채권자 목록을 원문에서 확인합니다.</>
+            ),
+        },
+        {
+            title: '가격',
+            value: (
+                <>
+                    감정평가 {maskAmount(item.apsl_amt)} → 최저입찰가 {maskAmount(item.low_amt)}
+                    {item.ratio != null ? ` (감정가의 ${item.ratio}%)` : ''}
+                    {item.usbd_cnt ? ` · 유찰 ${item.usbd_cnt}회` : ''}
+                </>
+            ),
+            check: (
+                <>
+                    금액은 온비드 목록·공고의 공개 값입니다. 회차가 진행되면 최저입찰가가 내려가므로 입찰 직전
+                    온비드 원문에서 회차와 금액을 다시 확인합니다.
+                </>
+            ),
+        },
+        {
+            title: '입찰 조건',
+            value: (
+                <>
+                    {formatBidWindow(item.bid_start, item.bid_end)}
+                    {cost ? ` · 보증금 ${cost.depositRate}%` : ''}
+                    {item.pvct_yn === 'Y' ? ' · 수의계약 대상' : ''}
+                </>
+            ),
+            check: (
+                <>
+                    입찰보증금 납부 방법, 잔금 기한, 제출 서류는 공고마다 다릅니다. 매수자 부담 항목은{' '}
+                    {item.evc_target || '공고 원문 참조'}으로 표시되어 있으니 온비드 공고 원문에서 확인합니다.
+                </>
+            ),
+        },
+        {
+            title: '현장',
+            value: shortAddress(item),
+            check: (
+                <>
+                    {texts.survey ? `현황조사: ${texts.survey.replace(/\s+/g, ' ').slice(0, 120)}${texts.survey.length > 120 ? '…' : ''} ` : ''}
+                    <a href={mapSearchUrl(item)} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-[3px]">
+                        지도에서 위치 보기
+                    </a>
+                    {' '}· 건축물대장과 현장 사진으로 구조·사용 상태를 확인합니다.
+                </>
+            ),
+        },
+    ];
+
     return (
         <div className="space-y-6">
             {isIndexableOnbid(item) && <AdSenseTag />}
@@ -180,6 +284,33 @@ export default async function OnbidDetailPage({ params }: PageProps) {
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
                 <div className="space-y-6">
+                    <Section title="이 물건에서 확인할 것" subtitle="공개 자료에 적힌 값 · 입찰 전 원문 대조">
+                        <ol className="space-y-3.5">
+                            {checks.map((c, i) => (
+                                <li key={c.title} className="border-b border-[#E4DED1] pb-3.5 last:border-b-0 last:pb-0">
+                                    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                        <span className="num border border-[#161616] px-1.5 text-[11px] font-bold">{i + 1}</span>
+                                        <b className="text-[13px]">{c.title}</b>
+                                        <span className="text-[13px] leading-snug">{c.value}</span>
+                                    </p>
+                                    <p className="mt-1 text-[12.5px] leading-relaxed text-[#3A3A3A]">{c.check}</p>
+                                </li>
+                            ))}
+                        </ol>
+                        <p className="mt-3 border-t border-[#C9C2B4] pt-3 text-[11.5px] leading-relaxed text-[#8B8375]">
+                            이 목록은 공개 자료에 적힌 값을 항목별로 모은 것이며, 매수·입찰을 권하지 않습니다. 판단에
+                            필요한 서류는{' '}
+                            <Link href="/glossary/registry-extract" className="font-semibold underline underline-offset-[3px]">등기사항전부증명서</Link>
+                            {' '}·{' '}
+                            <Link href="/glossary/sale-specification" className="font-semibold underline underline-offset-[3px]">매각물건명세서</Link>
+                            {' '}·{' '}
+                            <Link href="/glossary/rights-analysis" className="font-semibold underline underline-offset-[3px]">권리분석</Link>
+                            용어와 함께 원문에서 직접 확인해야 합니다. 비용은{' '}
+                            <Link href="/tools" className="font-semibold underline underline-offset-[3px]">계산기</Link>
+                            로 따로 계산해 볼 수 있습니다.
+                        </p>
+                    </Section>
+
                     <Section title="가격과 입찰 준비금" subtitle="최저입찰가 기준 참고 계산">
                         <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
                             <Row label="감정평가금액" value={<span className="num">{maskAmount(item.apsl_amt)}</span>} />
