@@ -83,6 +83,13 @@ const tools = [
 ];
 
 
+const GUIDE_LINKS = [
+    { href: '/blog/bankruptcy-sale-procedure-overview', label: '파산·회생 자산매각 절차: 공고 확인부터 대금 납부·인도까지' },
+    { href: '/blog/vehicle-machinery-notice-checklist', label: '차량·기계설비 매각 공고에서 확인할 항목' },
+    { href: '/blog/bond-and-unlisted-share-notice-review', label: '채권·비상장주식 매각 공고, 입찰 전에 확인할 것' },
+    { href: '/blog/court-sale-acquisition-tax-and-registration', label: '법원 매각 부동산의 취득세와 소유권이전등기 절차' },
+];
+
 export default function ToolsPage() {
     return (
         <div className="max-w-4xl mx-auto px-4 py-8">
@@ -158,6 +165,23 @@ export default function ToolsPage() {
                     <li>• 조정대상지역, 생애최초 감면, 법인 취득 등 특수한 경우는 반영되지 않았습니다.</li>
                     <li>• 계산기는 입력값을 그대로 계산할 뿐, 물건의 상태나 권리관계를 판단하지 않습니다. 공고 원문과 첨부파일 확인이 우선입니다.</li>
                 </ul>
+            </div>
+
+            {/* 함께 보는 가이드 */}
+            <div className="mt-8 bg-[#FAF7EC] border border-[#161616] p-6">
+                <h2 className="text-lg font-bold text-[#161616] mb-3">계산기와 함께 보는 가이드</h2>
+                <ul className="space-y-2 text-sm">
+                    {GUIDE_LINKS.map((guide) => (
+                        <li key={guide.href}>
+                            <Link href={guide.href} className="text-[#1F3D7A] hover:underline underline-offset-2">
+                                {guide.label}
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+                <p className="mt-3 text-xs text-[#57534E]">
+                    각 계산기 페이지에는 산식, 근거 법령과 확인일, 숫자를 넣은 계산 예시, 계산하지 않는 항목이 함께 있습니다.
+                </p>
             </div>
 
             {/* 관련 링크 */}

@@ -108,6 +108,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         { url: `${baseUrl}/about`, changeFrequency: 'monthly', priority: 0.7 },
         { url: `${baseUrl}/authors/lawauction-editorial-team`, changeFrequency: 'monthly', priority: 0.7 },
         { url: `${baseUrl}/editorial-policy`, changeFrequency: 'monthly', priority: 0.8 },
+        { url: `${baseUrl}/ads-policy`, changeFrequency: 'yearly', priority: 0.5 },
         { url: `${baseUrl}/privacy`, changeFrequency: 'yearly', priority: 0.4 },
         { url: `${baseUrl}/terms`, changeFrequency: 'yearly', priority: 0.4 },
         { url: `${baseUrl}/contact`, changeFrequency: 'yearly', priority: 0.5 },

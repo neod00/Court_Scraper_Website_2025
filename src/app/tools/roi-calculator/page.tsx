@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
+import ToolGuide from '@/components/calc/ToolGuide';
 
 type InvestmentType = 'resale' | 'rental';
 
@@ -412,21 +413,75 @@ export default function ROICalculatorPage() {
                 </div>
             </div>
 
-            {/* 계산 근거와 한계 */}
-            <div className="mt-8 bg-[#F6F1C4] rounded-none p-6 border border-[#161616]">
-                <h2 className="text-base font-bold text-[#161616] mb-3">계산 근거와 한계</h2>
-                <p className="text-sm text-[#161616] leading-relaxed mb-3">
-                    이 계산기는 세율을 내장하지 않고, 입력한 취득세·등기 비용·수리비 등을 그대로 더해 총비용을 구한 뒤 매도가 또는 임대료와 비교하는 산술 계산만 수행합니다.
-                    취득세는 지방세법 제11조·제12조와 지방세법 시행령을 바탕으로 한 취득세 계산기(2026년 1월 기준)의 결과를 입력할 수 있으며,
-                    세율 검토 필요 시 위택스(wetax.go.kr)와 국가법령정보센터(law.go.kr)에서 확인해야 합니다.
-                </p>
-                <ul className="text-sm text-[#161616] space-y-1">
-                    <li>• 결과는 입력값이 그대로 실현된다는 가정의 계산값이며, 로옥션은 특정 결과를 예측하거나 권하지 않습니다.</li>
-                    <li>• 양도소득세, 종합부동산세, 임대소득세 등 추가 세금은 포함되지 않았습니다.</li>
-                    <li>• 시세, 임대료, 공실률, 금리는 시점과 지역에 따라 달라지므로 직접 확인한 값을 입력해야 합니다.</li>
-                    <li>• 세무 판단이 필요하면 세무사 등 자격 있는 전문가에게 확인해야 합니다.</li>
-                </ul>
-            </div>
+            <ToolGuide
+                checkedAt="2026-12-11"
+                how={
+                    <>
+                        <p className="font-bold text-[#161616]">매도 손익(되팔기)</p>
+                        <ul className="list-disc pl-5 space-y-1">
+                            <li>총비용 = 매입가 + 취득세 + 등기·이전 비용 + 수리비 + 명도비</li>
+                            <li>순손익 = 예상 매도가 − 총비용 − 매도 비용(중개보수 등)</li>
+                            <li>총비용 대비 손익 비율 = 순손익 ÷ 총비용 × 100</li>
+                            <li>연 환산 손익 비율 = 총비용 대비 손익 비율 × 12 ÷ 보유 개월</li>
+                        </ul>
+                        <p className="font-bold text-[#161616] pt-2">임대 손익(보유하며 임대)</p>
+                        <ul className="list-disc pl-5 space-y-1">
+                            <li>연간 순수입 = 월 임대료 × 12 × (1 − 공실률) − (월 관리비 × 12 + 연간 유지보수비)</li>
+                            <li>임대 순수입 비율 = 연간 순수입 ÷ 총비용 × 100</li>
+                            <li>보증금 차감 후 수익률 = 연간 순수입 ÷ (총비용 − 보증금) × 100</li>
+                            <li>비용 회수 기간 = (총비용 − 보증금) ÷ 연간 순수입</li>
+                        </ul>
+                        <p>
+                            두 계산 모두 입력한 값이 그대로 실현된다는 전제의 산술 계산입니다. 공실률·유지보수비처럼 시점에 따라 달라지는 값은 기본값(공실률 5%)이 들어가 있으므로 직접 바꿔 보아야 합니다.
+                        </p>
+                    </>
+                }
+                basis={
+                    <>
+                        <p>
+                            이 계산기는 세율을 스스로 정하지 않고, 이용자가 넣은 취득세·등기비용·수리비를 그대로 더합니다.
+                            취득세는 <Link href="/tools/acquisition-tax" className="text-[#1F3D7A] underline">취득세 계산기</Link> 결과를 넣는 방식이며, 그 계산기는 지방세법 제11조·제12조와 농어촌특별세법 제5조를 기준으로 2026-11-10에 확인한 규칙을 씁니다.
+                        </p>
+                        <p>
+                            매도가·임대료·공실률·유지보수비는 정해진 값이 아니라 시장 상황에 따라 달라지는 가정값입니다.
+                            중개보수는 <Link href="/tools/brokerage-fee" className="text-[#1F3D7A] underline">중개보수 계산기</Link>에서 상한 요율로 확인해 매도 비용에 넣을 수 있습니다.
+                        </p>
+                    </>
+                }
+                sources={[
+                    { title: '국가법령정보센터 — 지방세법', href: 'https://www.law.go.kr/법령/지방세법' },
+                    { title: '/tools/acquisition-tax — 취득세 계산기(세율 규칙)', href: '/tools/acquisition-tax' },
+                    { title: '/tools/brokerage-fee — 중개보수 상한 요율', href: '/tools/brokerage-fee' },
+                ]}
+                example={
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm leading-relaxed">
+                        <div className="border border-[#161616] bg-[#FAF7EC] p-5">
+                            <p className="font-bold text-[#161616] mb-2">매도: 2억 원에 낙찰, 8개월 뒤 2억 4천만 원에 매도</p>
+                            <p>매입가 2억 + 취득세 922만 원(상가 4.6%) + 등기 100만 원 + 수리 500만 원 + 명도 200만 원 = 총비용 2억 1,722만 원.</p>
+                            <p className="mt-2">매도 비용 300만 원을 빼면 순손익 1,978만 원, 총비용 대비 9.1%, 연 환산 13.7%입니다.</p>
+                        </div>
+                        <div className="border border-[#161616] bg-[#FAF7EC] p-5">
+                            <p className="font-bold text-[#161616] mb-2">임대: 총비용 2억, 보증금 2천만 원, 월세 70만 원</p>
+                            <p>연간 임대료 840만 원에 공실률 5%를 적용하면 798만 원, 관리비·유지보수 150만 원을 빼면 연간 순수입 648만 원입니다.</p>
+                            <p className="mt-2">총비용 대비 3.24%, 보증금을 뺀 1억 8천만 원 기준 3.6%이고, 단순 회수 기간은 27.8년입니다.</p>
+                        </div>
+                    </div>
+                }
+                faq={[
+                    { q: '양도소득세는 어디에 넣나요?', a: '이 계산기에는 넣지 않았습니다. 보유 기간·주택 수·조정대상지역 여부에 따라 크게 달라지는 세금이라 단순 비율로 더하면 오히려 오해를 부릅니다. 매도 전 세무 상담으로 확인한 금액을 매도 비용에 포함해 별도로 계산해 보세요.' },
+                    { q: '공실률은 어떻게 정하나요?', a: '주변 같은 유형의 공실 기간을 기준으로 보수적으로 잡는 것이 좋습니다. 기본값 5%는 연중 약 18일이 비어 있다는 가정입니다.' },
+                ]}
+                excludes={[
+                    '양도소득세, 종합부동산세, 임대소득세 등 세금은 포함하지 않았습니다.',
+                    '대출 이자, 보험료, 법무사 비용의 실제 견적 차이는 반영하지 않습니다.',
+                    '시세·임대료·공실률·금리는 시점과 지역에 따라 달라지므로 직접 확인한 값을 넣어야 합니다.',
+                ]}
+                related={[
+                    { href: '/tools/acquisition-tax', label: '취득세 계산기' },
+                    { href: '/tools/bid-calculator', label: '입찰가 계산기' },
+                    { href: '/tools/loan', label: '대출 이자·상환 계산기' },
+                ]}
+            />
 
             {/* 관련 도구 */}
             <div className="mt-8 flex flex-wrap gap-4">

@@ -12,15 +12,17 @@ const serviceLinks = [
 
 const editorialLinks = [
     { href: '/blog', label: '가이드 전체' },
-    { href: '/blog/beginner-guide-first-bid', label: '첫 입찰 확인 순서' },
-    { href: '/blog/understanding-registry-for-rights-analysis', label: '등기부 확인 기초' },
-    { href: '/blog/auction-vs-public-sale-differences', label: '경매와 공매 비교' },
+    { href: '/blog/bankruptcy-sale-procedure-overview', label: '파산·회생 절차' },
+    { href: '/blog/vehicle-machinery-notice-checklist', label: '차량·기계설비 확인' },
+    { href: '/blog/bond-and-unlisted-share-notice-review', label: '채권·주식 공고' },
+    { href: '/blog/court-sale-acquisition-tax-and-registration', label: '취득세·등기 절차' },
 ];
 
 const operationLinks = [
     { href: '/about', label: '소개' },
     { href: '/authors/lawauction-editorial-team', label: '작성·검수' },
     { href: '/editorial-policy', label: '데이터·편집 원칙' },
+    { href: '/ads-policy', label: '광고 게재 정책' },
     { href: '/privacy', label: '개인정보처리방침' },
     { href: '/terms', label: '이용약관' },
     { href: '/contact', label: '문의' },

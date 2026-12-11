@@ -3,6 +3,7 @@
 
 import { PUBLIC_BLOG_SLUGS, isRetiredBlogSlug } from '@/lib/contentPolicy';
 import { CURATED_BLOG_OVERRIDES, type CuratedSource } from '@/data/curated-blog-overrides';
+import { newGuides } from '@/data/new-guides';
 
 export interface BlogPost {
     slug: string;
@@ -1855,8 +1856,25 @@ NPL 투자의 핵심 역시 권리가 꼬여있지만 미래 가치가 높은 '�
 
 로옥션(LawAuction) 검색창에서 **[채권]** 카테고리를 면밀히 살펴보거나, AI 요약 리포트에 '근저당권', '대위변제' 키워드가 부각된 물건의 추이를 추적해 보십시오. 남들이 경매 낙찰가율에만 집중할 때, 여러분은 게임의 판 자체를 설계하는 '채권자'의 시야를 얻게 될 것입니다.
 `
-    }
+    },
 
+    // 2026-12-11 애드센스 2차 보강 — 새로 쓴 편집 가이드 4편(src/data/new-guides.ts).
+    ...newGuides.map<BlogPost>((g) => ({
+        slug: g.slug,
+        title: g.title,
+        description: g.description,
+        content: g.content,
+        author: '로옥션 편집팀',
+        publishedAt: '2026-12-11',
+        updatedAt: g.reviewedAt,
+        category: g.category,
+        tags: g.tags,
+        readingTime: 1, // getPublicBlogPosts 에서 본문 글자 수로 다시 계산한다.
+        featured: g.featured,
+        reviewedAt: g.reviewedAt,
+        reviewMethod: g.reviewMethod,
+        sources: g.sources,
+    })),
 ];
 
 // 본문 글자 수(공백 제외). 목록·읽기 시간 표시에 사용한다.

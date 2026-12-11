@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { CALC_RULES_CHECKED_AT, depositPlan } from '@/lib/calcRules';
-import { Choice, Explain, Faq, Field, Limits, MoneyInput, NumberInput, Panels, Related, ResultRows, EmptyResult, ToolHeader, digits, wonText } from '@/components/calc/CalcUI';
+import { Choice, Field, MoneyInput, NumberInput, Panels, ResultRows, EmptyResult, ToolHeader, digits, wonText } from '@/components/calc/CalcUI';
+import ToolGuide from '@/components/calc/ToolGuide';
 
 export default function BidDepositPage() {
     const [minPrice, setMinPrice] = useState('');
@@ -57,18 +58,52 @@ export default function BidDepositPage() {
                     )
                 }
             />
-            <Explain id="how" title="계산 방법">
-                <p>보증금은 기준 금액 × 보증금 비율입니다. 관재인 매각은 보통 낙찰자의 보증금을 계약금으로 돌리고, 잔금은 입찰가에서 보증금을 뺀 금액을 정해진 기한 안에 냅니다.</p>
-                <p>잔금 기한은 낙찰(계약) 예정일에 입력한 일수를 더해 계산합니다. 공고에 따라 &apos;계약일로부터 7일&apos;, &apos;30일 이내&apos; 등 다릅니다.</p>
-            </Explain>
-            <Explain id="faq" title="자주 묻는 질문">
-                <Faq items={[
+            <ToolGuide
+                checkedAt={CALC_RULES_CHECKED_AT}
+                how={
+                    <>
+                        <p>보증금 = 기준 금액 × 보증금 비율입니다. 기준은 공고 문구에 따라 ‘최저입찰가의 10%’처럼 최저가 기준이거나 ‘입찰가의 10%’처럼 응찰가 기준입니다.</p>
+                        <p>잔금 = 입찰가 − 보증금입니다. 관재인 매각은 낙찰자의 보증금을 계약금으로 전환하고 남은 금액을 잔금으로 내는 구조가 일반적입니다.</p>
+                        <p>잔금 기한 = 낙찰(계약) 예정일 + 공고에 적힌 일수입니다. ‘계약일로부터 7일’, ‘30일 이내’처럼 공고마다 다르고, 법원 허가가 늦어지면 실제 기한이 달라질 수 있습니다.</p>
+                    </>
+                }
+                basis={
+                    <>
+                        <p>
+                            법원 경매에서는 매수신청 보증금을 최저매각가격의 10분의 1로 정하는 것이 원칙입니다(민사집행법 제113조, 민사집행규칙 제63조). 다만 법원이 상당하다고 인정하면 다른 금액으로 정할 수 있습니다.
+                        </p>
+                        <p>
+                            관재인·관리인 매각은 법원 경매와 달리 공고와 계약서가 보증금 비율·납부 방법·잔금 기한을 정합니다. 계산기는 공고에 적힌 비율을 입력받아 계산할 뿐, 비율을 임의로 가정하지 않습니다.
+                        </p>
+                    </>
+                }
+                sources={[
+                    { title: '국가법령정보센터 — 민사집행법 제113조(매수신청의 보증)', href: 'https://www.law.go.kr/법령/민사집행법' },
+                    { title: '국가법령정보센터 — 민사집행규칙 제63조(보증금액)', href: 'https://www.law.go.kr/법령/민사집행규칙' },
+                    { title: '대한민국 법원 법원경매정보 — 매각기일·보증금 안내', href: 'https://www.courtauction.go.kr' },
+                ]}
+                example={
+                    <div className="border border-[#161616] bg-[#FAF7EC] p-5 text-sm leading-relaxed">
+                        <p className="font-bold text-[#161616] mb-2">최저입찰가 1억 원, 보증금 10%(최저가 기준), 입찰가 1억 500만 원, 낙찰 예정일 2026-12-18·잔금 30일</p>
+                        <p>입찰할 때 내는 보증금은 1,000만 원입니다. 낙찰되면 이 금액이 계약금으로 바뀌고 잔금은 1억 500만 − 1,000만 = 9,050만 원입니다.</p>
+                        <p className="mt-2">잔금 기한은 2026-12-18에 30일을 더한 2027-01-17입니다. 공고에 ‘계약일로부터 7일’로 적혀 있으면 2026-12-25가 됩니다.</p>
+                    </div>
+                }
+                faq={[
                     { q: '떨어지면 보증금은 돌려받나요?', a: '낙찰되지 않은 응찰자의 보증금은 공고에 적힌 방법으로 돌려줍니다. 반대로 낙찰 뒤 계약을 하지 않거나 잔금을 내지 않으면 보증금이 몰수되는 경우가 많습니다.' },
-                    { q: '보증금은 어떻게 내나요?', a: '현금·자기앞수표를 입찰서와 함께 내거나 관재인이 지정한 계좌로 입금합니다. 입금 마감 시각이 따로 정해진 공고가 많으니 원문을 확인하세요.' },
-                ]} />
-            </Explain>
-            <Limits items={['법원 허가가 늦어져 잔금 기한이 바뀌는 경우는 반영하지 않습니다.', '취득세·등기비용은 포함하지 않습니다(취득세 계산기 참고).']} />
-            <Related links={[{ href: '/tools/round-cost', label: '회차별 총비용 비교' }, { href: '/tools/loan', label: '대출 이자·상환 계산기' }, { href: '/tools/acquisition-tax', label: '취득세 계산기' }]} />
+                    { q: '보증금은 어떻게 내나요?', a: '현금·자기앞수표를 입찰서와 함께 내거나 관재인이 지정한 계좌로 입금합니다. 법원 경매는 집행관에게 보증을 제공하고(민사집행규칙 제64조), 입금 마감 시각이 따로 정해진 공고가 많으니 원문을 확인하세요.' },
+                ]}
+                excludes={[
+                    '법원 허가가 늦어져 잔금 기한이 바뀌는 경우는 반영하지 않습니다.',
+                    '취득세·등기비용·중개보수는 포함하지 않습니다(취득세 계산기 참고).',
+                    '보증금 몰수·지연이자 등 공고에 정한 제재 조항은 계산하지 않습니다.',
+                ]}
+                related={[
+                    { href: '/tools/round-cost', label: '회차별 총비용 비교' },
+                    { href: '/tools/acquisition-tax', label: '취득세 계산기' },
+                    { href: '/tools/loan', label: '대출 이자·상환 계산기' },
+                ]}
+            />
         </div>
     );
 }

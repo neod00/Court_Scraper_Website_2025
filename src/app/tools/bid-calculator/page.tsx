@@ -11,6 +11,7 @@ import {
     type VehicleKind,
     type VehicleUse,
 } from '@/lib/acquisitionTax';
+import ToolGuide from '@/components/calc/ToolGuide';
 
 type PropertyType = 'house' | 'building' | 'farmland';
 
@@ -289,33 +290,71 @@ export default function BidCalculatorPage() {
                 </div>
             </div>
 
-            <section className="mt-12" aria-labelledby="how-heading">
-                <h2 id="how-heading" className="text-xl font-bold text-[#161616] mb-4">계산 방법</h2>
-                <ol className="list-decimal list-inside space-y-2 text-[#2E2B27] leading-relaxed">
-                    <li>예상 매도가를 (1 + 목표 이익률)로 나눠 쓸 수 있는 총 투입 한도를 구합니다.</li>
-                    <li>한도에서 수리비와 명도·기타 비용을 뺍니다.</li>
-                    <li>남은 금액 안에서 낙찰가와 그 낙찰가에 붙는 취득세의 합이 넘지 않는 가장 높은 낙찰가를 찾습니다. 주택은 가격 구간마다 세율이 달라서 한 번에 나누지 않고 반복 계산합니다.</li>
-                    <li>결과는 만 원 단위로 내립니다. 취득세는 <Link href="/tools/acquisition-tax" className="text-[#1F3D7A] underline">취득세 계산기</Link>와 같은 규칙(세율 확인일 {RULES_CHECKED_AT})을 씁니다.</li>
-                </ol>
-            </section>
-
-            <section className="mt-10" aria-labelledby="round-heading">
-                <h2 id="round-heading" className="text-xl font-bold text-[#161616] mb-4">회차표와 함께 쓰는 법</h2>
-                <p className="text-[#2E2B27] leading-relaxed">
-                    회생·파산 매각 공고는 유찰될 때마다 최저입찰가를 일정 비율로 낮추는 경우가 많습니다.
-                    공고 상세 페이지의 회차별 최저입찰가 표에서 각 회차 금액을 현재 최저입찰가 칸에 넣어 보면, 입찰가 상한이 최저입찰가보다 높아지는 첫 회차를 찾을 수 있습니다.
-                    다만 앞 회차에서 다른 사람이 낙찰받으면 다음 회차는 열리지 않습니다.
-                </p>
-            </section>
-
-            <section className="mt-10 bg-[#F6F1C4] rounded-none p-6 border border-[#161616]">
-                <h2 className="text-base font-bold text-[#161616] mb-3">계산하지 않는 것</h2>
-                <ul className="text-sm text-[#161616] space-y-1">
-                    <li>• 시세, 수리비, 명도 비용은 직접 조사한 값을 넣어야 하며 결과는 그 값이 그대로 실현된다는 가정입니다.</li>
-                    <li>• 양도소득세, 보유세, 대출 이자, 중개보수는 넣지 않았습니다.</li>
-                    <li>• 로옥션은 특정 입찰가나 결과를 권하지 않습니다. 권리관계와 매각 조건은 공고 원문으로 확인하세요.</li>
-                </ul>
-            </section>
+            <ToolGuide
+                checkedAt={RULES_CHECKED_AT}
+                how={
+                    <>
+                        <ol className="list-decimal pl-5 space-y-2">
+                            <li>예상 매도가를 (1 + 목표 이익률)로 나눠 쓸 수 있는 총 투입 한도를 구합니다.</li>
+                            <li>한도에서 수리비와 명도·기타 비용을 뺍니다.</li>
+                            <li>남은 금액 안에서 ‘낙찰가 + 그 낙찰가에 붙는 취득세’가 한도를 넘지 않는 가장 높은 낙찰가를 찾습니다. 주택은 가격 구간마다 세율이 달라 한 번에 나누지 않고 반복 계산한 뒤 만 원 단위로 내립니다.</li>
+                            <li>차량 탭은 같은 방식으로 ‘중고차 시세 × (1 − 목표 절감률) − 비용’을 한도로 삼아 취득세를 포함한 입찰가 상한을 구합니다.</li>
+                        </ol>
+                        <p>
+                            회생·파산 매각 공고는 유찰될 때마다 최저입찰가를 일정 비율로 낮추는 경우가 많습니다.
+                            공고 상세의 회차별 최저입찰가 표에서 각 회차 금액을 현재 최저입찰가 칸에 넣어 보면, 입찰가 상한이 최저입찰가보다 높아지는 첫 회차를 찾을 수 있습니다.
+                            다만 앞 회차에서 다른 사람이 낙찰받으면 다음 회차는 열리지 않습니다.
+                        </p>
+                    </>
+                }
+                basis={
+                    <>
+                        <p>
+                            취득세는 <Link href="/tools/acquisition-tax" className="text-[#1F3D7A] underline">취득세 계산기</Link>와 같은 규칙(지방세법 제11조·제12조, 농어촌특별세법 제5조, 지방세특례제한법 제67조)을 씁니다.
+                            목표 이익률·절감률, 시세, 수리비, 명도 비용은 정해진 값이 아니라 이용자가 직접 넣는 가정값입니다. 계산기는 이 가정이 그대로 실현된다는 전제에서 역산만 합니다.
+                        </p>
+                        <p>
+                            반복 계산으로 입찰가 상한을 찾는 이유는 주택 취득세율이 6억·9억 원 경계에서 달라지기 때문입니다.
+                            입찰가가 경계를 넘으면 세율이 올라 상한이 다시 내려갈 수 있어, 한 번의 나눗셈으로는 정확한 값이 나오지 않습니다.
+                        </p>
+                    </>
+                }
+                sources={[
+                    { title: '국가법령정보센터 — 지방세법', href: 'https://www.law.go.kr/법령/지방세법' },
+                    { title: '국가법령정보센터 — 지방세특례제한법', href: 'https://www.law.go.kr/법령/지방세특례제한법' },
+                    { title: '위택스 — 지방세 안내', href: 'https://www.wetax.go.kr' },
+                    { title: '/tools/acquisition-tax — 같은 세율 규칙의 취득세 계산기', href: '/tools/acquisition-tax' },
+                ]}
+                example={
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm leading-relaxed">
+                        <div className="border border-[#161616] bg-[#FAF7EC] p-5">
+                            <p className="font-bold text-[#161616] mb-2">부동산: 시세 3억 원, 목표 이익률 15%</p>
+                            <p>총 투입 한도는 3억 ÷ 1.15 = 2억 5,586만 9,565원이고, 여기서 수리비 300만 원과 명도비 200만 원(합계 500만 원)을 빼면 2억 5,086만 9,565원입니다.</p>
+                            <p className="mt-2">이 한도 안에서 취득세(1주택 비조정·85㎡ 이하, 총 1.1%)를 포함한 입찰가 상한은 <strong>2억 5,308만 원</strong>입니다. 이때 취득세는 278만 3,880원, 총투입은 2억 6,086만 3,880원, 시세와의 차이는 3,913만 6,120원(총투입 대비 15.0%)입니다.</p>
+                        </div>
+                        <div className="border border-[#161616] bg-[#FAF7EC] p-5">
+                            <p className="font-bold text-[#161616] mb-2">차량: 시세 1,500만 원, 목표 절감률 15%</p>
+                            <p>한도는 1,500만 × 0.85 = 1,275만 원입니다. 비영업용 승용차 취득세 7%를 포함한 입찰가 상한은 <strong>1,191만 원</strong>, 취득세는 83만 3,700원입니다.</p>
+                            <p className="mt-2">수리·탁송비를 넣지 않았을 때 총투입 1,274만 3,700원으로 시세보다 225만 6,300원 낮습니다. 실제로는 수리비와 이전비가 붙으므로 그만큼 상한이 내려갑니다.</p>
+                        </div>
+                    </div>
+                }
+                faq={[
+                    { q: '감정가를 시세로 넣어도 되나요?', a: '감정가는 감정평가서 작성 시점의 추정가이고 실제 매도가와 다를 수 있습니다. 시세 칸을 비우면 감정가를 시세로 쓰지만, 매도 계획이 있다면 같은 단지·연식의 최근 실거래나 매물가를 직접 확인해 넣는 편이 낫습니다.' },
+                    { q: '입찰가 상한보다 높게 쓰면 어떻게 되나요?', a: '낙찰되면 목표한 이익률에 못 미치거나 손실이 날 수 있다는 뜻입니다. 상한은 ‘이 가격을 넘으면 목표가 깨진다’는 기준선일 뿐, 그 가격에 낙찰된다는 보장이 아닙니다.' },
+                    { q: '결과가 만 원 단위로 떨어지는 이유는 무엇인가요?', a: '입찰서에 쓰는 금액을 만 원 단위로 정리하기 위해 계산 결과를 만 원 미만에서 버립니다. 공고가 원 단위 입찰을 요구하면 그 값을 그대로 쓰면 됩니다.' },
+                ]}
+                excludes={[
+                    '시세, 수리비, 명도 비용은 직접 조사한 값을 넣어야 하며, 결과는 그 값이 그대로 실현된다는 가정입니다.',
+                    '양도소득세, 보유세, 대출 이자, 중개보수, 등기비용은 넣지 않았습니다.',
+                    '권리관계, 점유자, 체납·압류, 매각 조건의 해석은 계산기의 판단 범위가 아닙니다.',
+                ]}
+                related={[
+                    { href: '/tools/acquisition-tax', label: '취득세 계산기' },
+                    { href: '/tools/round-cost', label: '회차별 총비용 비교' },
+                    { href: '/tools/roi-calculator', label: '매도·임대 손익 계산기' },
+                ]}
+            />
 
             <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/tools/acquisition-tax" className="inline-flex items-center gap-2 bg-[#E9E4D8] text-[#2E2B27] px-5 py-3 rounded-none font-medium hover:bg-[#DCD6C8]">취득세 계산기 →</Link>

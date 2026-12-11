@@ -15,6 +15,11 @@ export const PUBLIC_BLOG_SLUGS = new Set([
     'understanding-registry-for-rights-analysis',
     'what-is-lien-and-why-important',
     'auction-vs-public-sale-differences',
+    // 2026-12-11 2차 보강에서 새로 쓴 가이드 4편(기존 미공개 11편과 무관).
+    'bankruptcy-sale-procedure-overview',
+    'vehicle-machinery-notice-checklist',
+    'bond-and-unlisted-share-notice-review',
+    'court-sale-acquisition-tax-and-registration',
 ]);
 
 // 편집 심사(2026-08-22)에서 폐기가 결정된 글.

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { RULES_CHECKED_AT, bondCost, vehicleTax, type VehicleKind, type VehicleUse } from '@/lib/acquisitionTax';
+import ToolGuide from '@/components/calc/ToolGuide';
 
 const formatNumber = (value: string) => {
     const num = value.replace(/[^0-9]/g, '');
@@ -202,26 +203,83 @@ export default function VehicleTransferPage() {
                 </div>
             </div>
 
-            <section className="mt-12" aria-labelledby="rate-heading">
-                <h2 id="rate-heading" className="text-xl font-bold text-[#161616] mb-4">차량 취득세율 (지방세법 제12조)</h2>
-                <div className="overflow-x-auto rounded-none border border-[#161616] bg-[#FAF7EC]">
-                    <table className="w-full text-sm">
-                        <thead className="bg-[#F4F0E6] text-[#3A3A3A]">
-                            <tr>
-                                <th scope="col" className="text-left px-4 py-3 font-medium">차종</th>
-                                <th scope="col" className="text-right px-4 py-3 font-medium">비영업용</th>
-                                <th scope="col" className="text-right px-4 py-3 font-medium">영업용</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr className="border-t border-[#C9C2B4]"><th scope="row" className="text-left px-4 py-3 font-normal">승용차</th><td className="text-right px-4 py-3">7%</td><td className="text-right px-4 py-3">4%</td></tr>
-                            <tr className="border-t border-[#C9C2B4]"><th scope="row" className="text-left px-4 py-3 font-normal">승합·화물차</th><td className="text-right px-4 py-3">5%</td><td className="text-right px-4 py-3">4%</td></tr>
-                            <tr className="border-t border-[#C9C2B4]"><th scope="row" className="text-left px-4 py-3 font-normal">경자동차</th><td className="text-right px-4 py-3">4% (75만 원까지 감면)</td><td className="text-right px-4 py-3">4%</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                <p className="text-xs text-[#57534E] mt-2">경차 감면은 지방세특례제한법 제67조에 따르며 적용기한이 있습니다. 하이브리드·전기차 감면은 이 계산기에 넣지 않았습니다.</p>
-            </section>
+            <ToolGuide
+                checkedAt={RULES_CHECKED_AT}
+                how={
+                    <>
+                        <ol className="list-decimal pl-5 space-y-2">
+                            <li><strong>취득세</strong> = 취득가액(낙찰가) × 차종·용도별 세율. 승용차 비영업용 7%·영업용 4%, 승합·화물 비영업용 5%·영업용 4%, 경자동차 4%입니다.</li>
+                            <li><strong>경차 감면</strong>은 비영업용 경자동차의 산출세액 중 75만 원까지 빼 줍니다.</li>
+                            <li><strong>공채 부담액</strong> = 취득가액 × 매입률 × 할인율. 매입률은 시·도 조례에 따라 차종·배기량·등록 종류별로 다르고, 할인율은 매도 당일의 채권 금리에 따라 달라집니다.</li>
+                            <li><strong>총 이전비</strong> = 취득세 + 공채 부담액 + 기타 비용(번호판·등록 수수료·탁송·수리 등 입력값).</li>
+                        </ol>
+                        <div className="pt-2">
+                            <h3 className="text-base font-bold text-[#161616] mb-3">차량 취득세율 (지방세법 제12조)</h3>
+                            <div className="overflow-x-auto border border-[#161616] bg-[#FAF7EC]">
+                                <table className="w-full text-sm">
+                                    <caption className="sr-only">차종과 용도에 따른 자동차 취득세율</caption>
+                                    <thead className="bg-[#F4F0E6] text-[#3A3A3A]">
+                                        <tr>
+                                            <th scope="col" className="text-left px-4 py-3 font-medium">차종</th>
+                                            <th scope="col" className="text-right px-4 py-3 font-medium">비영업용</th>
+                                            <th scope="col" className="text-right px-4 py-3 font-medium">영업용</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr className="border-t border-[#C9C2B4]"><th scope="row" className="text-left px-4 py-3 font-normal">승용차</th><td className="text-right px-4 py-3">7%</td><td className="text-right px-4 py-3">4%</td></tr>
+                                        <tr className="border-t border-[#C9C2B4]"><th scope="row" className="text-left px-4 py-3 font-normal">승합·화물차</th><td className="text-right px-4 py-3">5%</td><td className="text-right px-4 py-3">4%</td></tr>
+                                        <tr className="border-t border-[#C9C2B4]"><th scope="row" className="text-left px-4 py-3 font-normal">경자동차</th><td className="text-right px-4 py-3">4% (75만 원까지 감면)</td><td className="text-right px-4 py-3">4%</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </>
+                }
+                basis={
+                    <>
+                        <p>
+                            세율은 지방세법 제12조(자동차 취득세율), 경차 감면은 지방세특례제한법 제67조를 기준으로 합니다.
+                            자동차 취득에는 지방교육세와 농어촌특별세가 붙지 않습니다.
+                        </p>
+                        <p>
+                            공채(지역개발채권·도시철도채권) 매입률은 지방자치단체 조례로 정하고, 할인율은 채권 시세에 따라 매일 바뀌므로 계산기에 고정값으로 넣지 않았습니다.
+                            등록할 시·도의 차량등록사업소나 위택스에서 그날의 비율과 할인율을 확인해 입력해야 합니다.
+                        </p>
+                    </>
+                }
+                sources={[
+                    { title: '국가법령정보센터 — 지방세법', href: 'https://www.law.go.kr/법령/지방세법' },
+                    { title: '국가법령정보센터 — 지방세특례제한법 제67조(경차 감면)', href: 'https://www.law.go.kr/법령/지방세특례제한법' },
+                    { title: '위택스 — 자동차 취득세·등록 안내', href: 'https://www.wetax.go.kr' },
+                    { title: '자동차민원 대국민포털 — 이전등록 안내', href: 'https://www.ecar.go.kr' },
+                ]}
+                example={
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm leading-relaxed">
+                        <div className="border border-[#161616] bg-[#FAF7EC] p-5">
+                            <p className="font-bold text-[#161616] mb-2">비영업용 승용차 1,200만 원 낙찰</p>
+                            <p>취득세는 1,200만 × 7% = 84만 원입니다. 공채 매입률 8%·할인율 10%를 넣으면 공채 액면 96만 원, 실제 부담 9만 6,000원이 더해집니다.</p>
+                            <p className="mt-2">번호판·등록 수수료를 3만 원으로 보면 총 이전비는 96만 6,000원입니다.</p>
+                        </div>
+                        <div className="border border-[#161616] bg-[#FAF7EC] p-5">
+                            <p className="font-bold text-[#161616] mb-2">비영업용 경차 1,200만 원 낙찰</p>
+                            <p>산출세액은 1,200만 × 4% = 48만 원이고, 75만 원 한도 감면이 적용되어 취득세는 0원입니다.</p>
+                            <p className="mt-2">감면은 적용기한이 있는 조항이므로 등록 시점에 위택스에서 적용 여부를 확인해야 합니다.</p>
+                        </div>
+                    </div>
+                }
+                faq={FAQ}
+                excludes={[
+                    '공채 매입률·할인율과 기타 비용은 입력값을 그대로 더합니다.',
+                    '하이브리드·전기차 등 다른 감면, 법인 차량, 영업용 전환에 따른 세율 차이는 반영하지 않습니다.',
+                    '자동차보험료, 과태료·자동차세 체납액, 수리비는 입력하지 않으면 합계에 들어가지 않습니다.',
+                    '실제 금액은 등록할 시·도 차량등록사업소에서 확정됩니다.',
+                ]}
+                related={[
+                    { href: '/tools/acquisition-tax', label: '취득세 계산기' },
+                    { href: '/tools/bid-calculator', label: '입찰가 계산기' },
+                    { href: '/category/vehicle', label: '차량 매각 공고 보기' },
+                ]}
+            />
 
             <section className="mt-10 bg-[#D7E7DF] rounded-none p-6 border border-[#161616]" aria-labelledby="doc-heading">
                 <h2 id="doc-heading" className="text-base font-bold text-[#1F3D7A] mb-3">법원 매각 차량 이전 등록 준비물</h2>
@@ -243,27 +301,6 @@ export default function VehicleTransferPage() {
                         </ul>
                     </div>
                 </div>
-            </section>
-
-            <section className="mt-10" aria-labelledby="faq-heading">
-                <h2 id="faq-heading" className="text-xl font-bold text-[#161616] mb-4">자주 묻는 질문</h2>
-                <div className="space-y-3">
-                    {FAQ.map((item) => (
-                        <details key={item.q} className="rounded-none border border-[#161616] bg-[#FAF7EC] p-5">
-                            <summary className="font-semibold text-[#161616] cursor-pointer">{item.q}</summary>
-                            <p className="mt-3 text-sm text-[#2E2B27] leading-relaxed">{item.a}</p>
-                        </details>
-                    ))}
-                </div>
-            </section>
-
-            <section className="mt-10 bg-[#F6F1C4] rounded-none p-6 border border-[#161616]">
-                <h2 className="text-base font-bold text-[#161616] mb-3">계산하지 않는 것</h2>
-                <ul className="text-sm text-[#161616] space-y-1">
-                    <li>• 공채 매입률·할인율과 기타 비용은 입력값을 그대로 더합니다.</li>
-                    <li>• 실제 금액은 등록할 시·도 차량등록사업소에서 확정됩니다.</li>
-                    <li>• 법령이 바뀌면 결과가 달라집니다. 위택스(wetax.go.kr)와 국가법령정보센터(law.go.kr)에서 확인하세요.</li>
-                </ul>
             </section>
 
             <div className="mt-8 flex flex-wrap gap-3">

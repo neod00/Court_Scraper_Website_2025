@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { CALC_RULES_CHECKED_AT, PYEONG_M2, parseShare, shareArea } from '@/lib/calcRules';
-import { Explain, Faq, Field, Limits, MoneyInput, NumberInput, Panels, Related, ResultRows, EmptyResult, ToolHeader, digits, wonText, shortWonText } from '@/components/calc/CalcUI';
+import { Field, MoneyInput, NumberInput, Panels, ResultRows, EmptyResult, ToolHeader, digits, wonText, shortWonText } from '@/components/calc/CalcUI';
+import ToolGuide from '@/components/calc/ToolGuide';
 
 const fmt = (n: number, d = 2) => n.toLocaleString('ko-KR', { maximumFractionDigits: d });
 
@@ -59,21 +60,52 @@ export default function ShareAreaPage() {
                 }
             />
 
-            <Explain id="how" title="계산 방법">
-                <p>지분 면적은 전체 면적 × (분자 ÷ 분모)입니다. &apos;A분의 B&apos;는 A가 분모, B가 분자입니다. 평은 1평 = {PYEONG_M2}㎡(400/121㎡)로 나눠 구합니다.</p>
-                <p>전체 환산가는 지분 가격 ÷ 지분 비율입니다. 같은 땅을 통째로 산다면 얼마에 해당하는지 보여 주므로, 주변 시세나 공시지가와 견줘 볼 때 씁니다.</p>
-            </Explain>
-            <Explain id="example" title="계산 예시">
-                <p>임야 3,309㎡ 중 3309분의 16.5 지분을 165만 원에 산다면 지분 면적은 16.5㎡(약 4.99평), ㎡당 10만 원이고, 전체 면적으로 환산하면 약 3억 3,090만 원입니다.</p>
-            </Explain>
-            <Explain id="faq" title="자주 묻는 질문">
-                <Faq items={[
-                    { q: '지분만 사면 그 면적을 따로 쓸 수 있나요?', a: '아닙니다. 지분은 땅 전체에 대한 비율이라 특정 위치를 정해 쓰려면 다른 공유자와 합의하거나 공유물분할 절차를 거쳐야 합니다. 그래서 지분 매각은 전체 환산가보다 훨씬 낮은 값에 거래되는 경우가 많습니다.' },
+            <ToolGuide
+                checkedAt={CALC_RULES_CHECKED_AT}
+                how={
+                    <>
+                        <p>지분 면적 = 전체 면적 × (분자 ÷ 분모)입니다. ‘A분의 B’는 A가 분모, B가 분자이고, ‘B/A’로 적어도 같은 값입니다.</p>
+                        <p>평 환산은 1평 = 3.305785㎡(400/121㎡)로 나눠 구합니다. ㎡당 가격 = 지분 가격 ÷ 지분 면적, 평당 가격 = ㎡당 가격 × 3.305785입니다.</p>
+                        <p>전체 환산가 = 지분 가격 ÷ 지분 비율입니다. 같은 땅을 통째로 산다면 얼마에 해당하는지 보여 주므로 주변 시세나 공시지가와 견줘 볼 때 씁니다.</p>
+                    </>
+                }
+                basis={
+                    <>
+                        <p>
+                            공고·등기부에 적힌 지분 표기(예: 50951분의 329)를 그대로 읽어 계산합니다. 면적의 법정 단위는 ㎡이고, 평은 관행 환산값(1평 = 400/121㎡)으로 표시한 참고값입니다.
+                        </p>
+                        <p>
+                            전체 면적은 등기부등본(토지는 토지대장)의 면적을 기준으로 넣어야 합니다. 공고 표기와 등기 면적이 다르면 등기 기록이 우선이며, 차이가 있으면 관재인 사무실에 확인해야 합니다.
+                        </p>
+                    </>
+                }
+                sources={[
+                    { title: '국가법령정보센터 — 공간정보의 구축 및 관리 등에 관한 법률(지적·면적 단위)', href: 'https://www.law.go.kr/법령/공간정보의구축및관리에관한법률' },
+                    { title: '국가법령정보센터 — 부동산등기법', href: 'https://www.law.go.kr/법령/부동산등기법' },
+                    { title: '인터넷등기소 — 등기부등본 열람', href: 'https://www.iros.go.kr' },
+                ]}
+                example={
+                    <div className="border border-[#161616] bg-[#FAF7EC] p-5 text-sm leading-relaxed">
+                        <p className="font-bold text-[#161616] mb-2">임야 3,309㎡ 중 3309분의 16.5 지분을 165만 원에 매수</p>
+                        <p>지분 면적 = 3,309 × (16.5 ÷ 3,309) = 16.5㎡ (약 4.99평). ㎡당 가격은 165만 ÷ 16.5 = 10만 원, 평당 약 33만 원입니다.</p>
+                        <p className="mt-2">전체 면적(3,309㎡)으로 환산하면 165만 ÷ 0.004986 = 약 3억 3,090만 원입니다. 전체 환산가와 주변 시세의 차이는 지분 매각이 갖는 제약(위치 특정 불가·공유물분할 필요)을 반영한 것입니다.</p>
+                    </div>
+                }
+                faq={[
+                    { q: '지분만 사면 그 면적을 따로 쓸 수 있나요?', a: '아닙니다. 지분은 땅 전체에 대한 비율이라 특정 위치를 정해 쓰려면 다른 공유자와 합의하거나 공유물분할 절차를 거쳐야 합니다. 그래서 지분 매각은 전체 환산가보다 낮은 값에 거래되는 경우가 많습니다.' },
                     { q: '공고의 면적이 등기부와 다르면 어떻게 하나요?', a: '등기부등본(토지는 토지대장)의 면적이 기준입니다. 공고 표기와 다르면 관재인 사무실에 확인하세요.' },
-                ]} />
-            </Explain>
-            <Limits items={['공유물분할 비용·소송 기간, 다른 공유자의 우선매수 가능성은 계산하지 않습니다.', '평 환산은 참고용이며 법적 면적 단위는 ㎡입니다.']} />
-            <Related links={[{ href: '/tools/acquisition-tax', label: '취득세 계산기' }, { href: '/tools/round-cost', label: '회차별 총비용 비교' }, { href: '/category/real-estate', label: '부동산 공고 보기' }]} />
+                ]}
+                excludes={[
+                    '공유물분할 비용·소송 기간, 다른 공유자의 우선매수 가능성은 계산하지 않습니다.',
+                    '평 환산은 참고용이며 법적 면적 단위는 ㎡입니다.',
+                    '지분에 설정된 근저당·가압류 등 권리관계는 면적 계산과 별개로 등기부에서 확인해야 합니다.',
+                ]}
+                related={[
+                    { href: '/tools/acquisition-tax', label: '취득세 계산기' },
+                    { href: '/tools/round-cost', label: '회차별 총비용 비교' },
+                    { href: '/category/real-estate', label: '부동산 공고 보기' },
+                ]}
+            />
         </div>
     );
 }
