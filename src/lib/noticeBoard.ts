@@ -15,6 +15,7 @@ export function toBoardItems(rows: BoardRow[], today: string): BoardItem[] {
             posted: n.date,
             expiry: n.expiry || n.date,
             vehicle: n.vehicle,
+            property: n.property,
             daysLeft: r.daysLeft,
             daysSincePosted: Math.max(0, Math.round((Date.parse(today) - Date.parse(n.date)) / 86400000)),
             life: r.life,

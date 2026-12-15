@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import { ASSET_GROUPS, assetGroupOf } from '@/lib/assetGroups';
 import type { VehicleInfo } from '@/lib/vehicleInfo';
+import { kakaoMapUrl, type PropertyInfo } from '@/lib/propertyInfo';
 
 export interface BoardItem {
     id: string;
@@ -13,6 +14,7 @@ export interface BoardItem {
     posted: string; // YYYY-MM-DD
     expiry: string; // YYYY-MM-DD
     vehicle: VehicleInfo | null; // 차량 공고만: 원문에서 읽은 차명·등록·차고지
+    property: PropertyInfo | null; // 부동산 공고만: 원문에서 읽은 매각 대상 주소·지목·건물 종류
     daysLeft: number;
     daysSincePosted: number;
     life: number;
@@ -54,6 +56,40 @@ function VehicleLine({ v }: { v: VehicleInfo }) {
                     <span className="text-[#57534E]">{p.label}</span> <span className="num font-semibold">{p.value}</span>
                 </span>
             ))}
+        </span>
+    );
+}
+
+/** 부동산 공고 한 줄 요약: '주소 충북 옥천군 군북면 자모리 23-2 외 1 [카카오맵] · 지목 전·답 · 건물 아파트' */
+function PropertyLine({ p }: { p: PropertyInfo }) {
+    if (!p.address && p.land.length === 0 && !p.building) return null;
+    return (
+        <span className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[13px]">
+            {p.address && (
+                <span className="min-w-0">
+                    <span className="text-[#57534E]">주소</span>{' '}
+                    <span className="font-semibold">{p.address}{p.more > 0 ? ` 외 ${p.more}` : ''}</span>{' '}
+                    <a
+                        href={kakaoMapUrl(p.address)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="whitespace-nowrap border border-[#161616] px-1 text-[11px] font-bold hover:bg-[#161616] hover:text-[#FAF7EC]"
+                        aria-label={`${p.address} 카카오맵에서 보기`}
+                    >
+                        카카오맵 ↗
+                    </a>
+                </span>
+            )}
+            {p.land.length > 0 && (
+                <span className="whitespace-nowrap">
+                    <span className="text-[#57534E]">지목</span> <span className="font-semibold">{p.land.join('·')}</span>
+                </span>
+            )}
+            {p.building && (
+                <span className="whitespace-nowrap">
+                    <span className="text-[#57534E]">건물</span> <span className="font-semibold">{p.building}</span>
+                </span>
+            )}
         </span>
     );
 }
@@ -103,6 +139,7 @@ export default function NoticeBoardRows({
                                     <Link href={`/notice/${r.id}`} className="block mt-1.5 font-bold leading-snug hover:underline underline-offset-[3px]">{r.title}</Link>
                                     {showCourt && <span className="block mt-0.5 text-[13px] text-[#3A3A3A]">{r.court}</span>}
                                     {r.vehicle && <VehicleLine v={r.vehicle} />}
+                                    {r.property && <PropertyLine p={r.property} />}
                                 </span>
 
                                 <span className="hidden md:block">

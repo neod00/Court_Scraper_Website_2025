@@ -10,6 +10,7 @@ import { unstable_cache } from 'next/cache';
 import { supabase } from '@/lib/supabase';
 import { hasSubstantialText, maskPersonNames, parseRoundTable, splitOcrText } from '@/lib/noticeText';
 import { extractVehicleInfo, type VehicleInfo } from '@/lib/vehicleInfo';
+import { extractPropertyInfo, type PropertyInfo } from '@/lib/propertyInfo';
 
 export const INDEX_DAYS = 180;
 /** 입찰을 검토할 시간이 남았다고 보는 공고만료일까지의 최소 일수(홈 두 번째 탭). */
@@ -35,6 +36,7 @@ export interface IndexedNotice {
     hasText: boolean; // 읽을 만한 첨부 원문이 저장돼 있는가
     ocr: boolean; // 원문을 스캔 이미지에서 읽었는가
     vehicle: VehicleInfo | null; // 차량 공고: 원문에서 읽은 차명·최초등록일·차고지
+    property: PropertyInfo | null; // 부동산 공고: 원문에서 읽은 매각 대상 주소·지목·건물 종류
 }
 
 function toIsoDate(schedule: string | undefined): string | null {
@@ -76,6 +78,7 @@ async function loadIndex(): Promise<IndexedNotice[]> {
                 hasText,
                 ocr: hasText && stored.ocr,
                 vehicle: hasText && row.category === 'vehicle' ? extractVehicleInfo(stored.text) : null,
+                property: hasText && row.category === 'real_estate' ? extractPropertyInfo(stored.text) : null,
             });
         }
         if (!data || data.length < PAGE) break;
@@ -93,7 +96,7 @@ export const getNoticeIndex = unstable_cache(
             return [] as IndexedNotice[];
         }
     },
-    ['notice-index-v3'],
+    ['notice-index-v4'],
     { revalidate: 21600 },
 );
 
