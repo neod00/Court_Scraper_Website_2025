@@ -11,7 +11,40 @@ export interface PropertyInfo {
     address: string | null; // 지도 검색에 쓸 주소(시도~번지)
     more: number; // 같은 구역에서 더 찾은 주소 수(일괄 매각 등)
     land: string[]; // 지목(나온 순서, 최대 3개)
-    building: string | null; // 토지 지목이 없을 때 건물 종류
+    building: string | null; // 매각 대상 건물 종류(아파트 등)
+    region: string | null; // 시도 약칭(서울·경기·광주·전남 …). 목록 필터용
+}
+
+// 시도 표기 → 약칭. 2026 광주·전남 통합특별시는 '광주·전남' 한 묶음으로 둔다(옛 표기도 같은 묶음).
+const SIDO_SHORT: [RegExp, string][] = [
+    [/^서울/, '서울'], [/^부산/, '부산'], [/^대구/, '대구'], [/^인천/, '인천'], [/^대전/, '대전'], [/^울산/, '울산'],
+    [/^세종/, '세종'], [/^경기/, '경기'], [/^강원/, '강원'], [/^(?:충청북도|충북)/, '충북'], [/^(?:충청남도|충남)/, '충남'],
+    [/^(?:전라북도|전북)/, '전북'], [/^(?:전남광주|광주|전라남도|전남)/, '광주·전남'],
+    [/^(?:경상북도|경북)/, '경북'], [/^(?:경상남도|경남)/, '경남'], [/^제주/, '제주'],
+];
+
+// 시도 없이 시·군부터 적힌 주소용. 이름이 겹치는 곳(고성군 강원·경남, 광주시 경기·광주)은 넣지 않는다.
+const CITY_SIDO: Record<string, string> = Object.fromEntries(
+    ([
+        ['경기', '수원 성남 의정부 안양 부천 광명 평택 동두천 안산 고양 과천 구리 남양주 오산 시흥 군포 의왕 하남 용인 파주 이천 안성 김포 화성 양주 포천 여주 연천 가평 양평'],
+        ['강원', '춘천 원주 강릉 동해 태백 속초 삼척 홍천 횡성 영월 평창 정선 철원 화천 양구 인제 양양'],
+        ['충북', '청주 충주 제천 보은 옥천 영동 증평 진천 괴산 음성 단양'],
+        ['충남', '천안 공주 보령 아산 서산 논산 계룡 당진 금산 부여 서천 청양 홍성 예산 태안'],
+        ['전북', '전주 군산 익산 정읍 남원 김제 완주 진안 무주 장수 임실 순창 고창 부안'],
+        ['광주·전남', '목포 여수 순천 나주 광양 담양 곡성 구례 고흥 보성 화순 장흥 강진 해남 영암 무안 함평 영광 장성 완도 진도 신안'],
+        ['경북', '포항 경주 김천 안동 구미 영주 영천 상주 문경 경산 의성 청송 영양 영덕 청도 고령 성주 칠곡 예천 봉화 울진 울릉 군위'],
+        ['경남', '창원 진주 통영 사천 김해 밀양 거제 양산 의령 함안 창녕 남해 하동 산청 함양 거창 합천'],
+        ['제주', '제주 서귀포'],
+    ] as [string, string][]).flatMap(([sido, names]) => names.split(' ').map((n) => [n, sido])),
+);
+
+/** 주소 첫머리(시도 또는 시·군)로 시도 약칭을 정한다. 모르면 null. */
+export function regionOf(address: string | null | undefined): string | null {
+    if (!address) return null;
+    const head = address.trim().split(/\s+/)[0] || '';
+    for (const [re, short] of SIDO_SHORT) if (re.test(head)) return short;
+    const city = head.replace(/(?:특례)?(?:시|군)$/, '');
+    return CITY_SIDO[city] ?? null;
 }
 
 // 공간정보관리법 28개 지목. 긴 이름을 먼저 둬서 '목장용지'가 '목장'·'용지'로 잘리지 않게 한다.
@@ -111,7 +144,7 @@ export function extractPropertyInfo(text: string | null | undefined): PropertyIn
     }
 
     if (!address && land.length === 0 && !building) return null;
-    return { address, more, land, building };
+    return { address, more, land, building, region: regionOf(address) };
 }
 
 /** 카카오맵 검색 링크 */

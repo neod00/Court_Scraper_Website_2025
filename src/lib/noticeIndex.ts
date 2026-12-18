@@ -96,7 +96,7 @@ export const getNoticeIndex = unstable_cache(
             return [] as IndexedNotice[];
         }
     },
-    ['notice-index-v4'],
+    ['notice-index-v5'],
     { revalidate: 21600 },
 );
 

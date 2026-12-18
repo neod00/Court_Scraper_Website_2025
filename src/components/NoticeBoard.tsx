@@ -24,6 +24,29 @@ export interface BoardView {
     empty: string;
 }
 
+/** 부동산 공고: 지역(시도)·지목(또는 건물 종류) 선택지와 건수. 원문에서 읽지 못한 공고는 어느 선택지에도 없다. */
+function propertyFacets(items: BoardItem[]) {
+    const region = new Map<string, number>();
+    const kind = new Map<string, number>();
+    for (const it of items) {
+        const p = it.property;
+        if (!p) continue;
+        if (p.region) region.set(p.region, (region.get(p.region) ?? 0) + 1);
+        for (const k of new Set([...p.land, ...(p.building ? [p.building] : [])])) kind.set(k, (kind.get(k) ?? 0) + 1);
+    }
+    const ordered = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'));
+    return { region: ordered(region), kind: ordered(kind) };
+}
+
+function matchesProperty(it: BoardItem, region: string, kind: string): boolean {
+    if (!region && !kind) return true;
+    const p = it.property;
+    if (!p) return false;
+    if (region && p.region !== region) return false;
+    if (kind && !p.land.includes(kind) && p.building !== kind) return false;
+    return true;
+}
+
 function sortItems(items: BoardItem[], key: SortKey): BoardItem[] {
     const byPosted = (a: BoardItem, b: BoardItem) => b.posted.localeCompare(a.posted) || a.expiry.localeCompare(b.expiry);
     const s = [...items];
@@ -48,6 +71,7 @@ export default function NoticeBoard({
     showCourt = true,
     headingNo,
     headingId,
+    propertyFilters = false,
 }: {
     views: BoardView[];
     defaultSort?: SortKey;
@@ -55,13 +79,24 @@ export default function NoticeBoard({
     showCourt?: boolean;
     headingNo?: string;
     headingId: string;
+    /** 부동산 목록에서만 켠다: 원문에서 읽은 지역(시도)·지목으로 거르기. 여러 자산이 섞인 목록에서는 끈다. */
+    propertyFilters?: boolean;
 }) {
     const [viewKey, setViewKey] = useState(views[0]?.key);
     const [sort, setSort] = useState<SortKey>(defaultSort);
     const [page, setPage] = useState(1);
+    const [region, setRegion] = useState('');
+    const [kind, setKind] = useState('');
     const topRef = useRef<HTMLDivElement>(null);
     const view = views.find((v) => v.key === viewKey) ?? views[0];
-    const sorted = useMemo(() => sortItems(view?.items ?? [], sort), [view, sort]);
+    const facets = useMemo(() => propertyFacets(view?.items ?? []), [view]);
+    const hasFacets = propertyFilters && (facets.region.length > 1 || facets.kind.length > 1);
+    const filtered = useMemo(
+        () => (view?.items ?? []).filter((it) => matchesProperty(it, region, kind)),
+        [view, region, kind],
+    );
+    const filtering = Boolean(region || kind);
+    const sorted = useMemo(() => sortItems(filtered, sort), [filtered, sort]);
     const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
     const current = Math.min(page, pageCount);
     const shown = sorted.slice((current - 1) * pageSize, current * pageSize);
@@ -91,6 +126,7 @@ export default function NoticeBoard({
                     <span className="flex flex-col gap-1">
                         <h2 id={headingId} className="text-[26px] font-extrabold tracking-[-0.05em]">
                             {view?.heading} <span className="num">{(view?.items.length ?? 0).toLocaleString('ko-KR')}</span>건
+                            {filtering && <span className="ml-2 text-base font-bold text-[#57534E]">중 <span className="num">{sorted.length.toLocaleString('ko-KR')}</span>건</span>}
                         </h2>
                         <span className="text-sm text-[#3A3A3A]">{view?.sub}</span>
                     </span>
@@ -105,7 +141,7 @@ export default function NoticeBoard({
                                         key={v.key}
                                         type="button"
                                         aria-pressed={on}
-                                        onClick={() => { setViewKey(v.key); setPage(1); }}
+                                        onClick={() => { setViewKey(v.key); setPage(1); setRegion(''); setKind(''); }}
                                         className={`min-h-10 px-3.5 border border-[#161616] ${i > 0 ? 'border-l-0' : ''} text-sm font-bold transition-colors ${on ? 'bg-[#161616] text-[#FAF7EC]' : 'hover:bg-[#FAF7EC]'}`}
                                     >
                                         {v.label}
@@ -113,6 +149,38 @@ export default function NoticeBoard({
                                 );
                             })}
                         </div>
+                    )}
+                    {hasFacets && (
+                        <>
+                            {facets.region.length > 1 && (
+                                <label className="flex items-center gap-2 text-sm font-bold">
+                                    <span className="sr-only sm:not-sr-only">지역</span>
+                                    <select
+                                        value={region}
+                                        onChange={(e) => { setRegion(e.target.value); setPage(1); }}
+                                        className="min-h-10 border border-[#161616] bg-[#FAF7EC] px-2.5 text-sm font-bold"
+                                        aria-label="지역(시도)으로 거르기"
+                                    >
+                                        <option value="">전체 지역</option>
+                                        {facets.region.map(([name, n]) => <option key={name} value={name}>{name} ({n})</option>)}
+                                    </select>
+                                </label>
+                            )}
+                            {facets.kind.length > 1 && (
+                                <label className="flex items-center gap-2 text-sm font-bold">
+                                    <span className="sr-only sm:not-sr-only">지목</span>
+                                    <select
+                                        value={kind}
+                                        onChange={(e) => { setKind(e.target.value); setPage(1); }}
+                                        className="min-h-10 border border-[#161616] bg-[#FAF7EC] px-2.5 text-sm font-bold"
+                                        aria-label="지목·건물 종류로 거르기"
+                                    >
+                                        <option value="">전체 지목·건물</option>
+                                        {facets.kind.map(([name, n]) => <option key={name} value={name}>{name} ({n})</option>)}
+                                    </select>
+                                </label>
+                            )}
+                        </>
                     )}
                     <label className="flex items-center gap-2 text-sm font-bold">
                         <span className="sr-only sm:not-sr-only">정렬</span>
@@ -127,11 +195,20 @@ export default function NoticeBoard({
                 </div>
             </div>
 
+            {filtering && (
+                <p className="py-2.5 border-b border-[#C9C2B4] text-[13px] text-[#3A3A3A]">
+                    지역·지목은 원문에서 읽은 값입니다. 원문에서 주소나 지목을 찾지 못한 공고는 거를 때 빠집니다.{' '}
+                    <button type="button" onClick={() => { setRegion(''); setKind(''); setPage(1); }} className="font-bold underline underline-offset-2">
+                        거르기 해제
+                    </button>
+                </p>
+            )}
+
             <NoticeBoardRows
                 items={shown}
                 mode={sort === 'expiry' || sort === 'expiryLate' ? 'expiry' : 'new'}
                 showCourt={showCourt}
-                empty={view?.empty}
+                empty={filtering ? '조건에 맞는 공고가 없습니다.' : view?.empty}
             />
 
             {pageCount > 1 && (

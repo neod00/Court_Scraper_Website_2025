@@ -220,6 +220,7 @@ export default async function CategoryPage({ params }: PageProps) {
             <section className="mb-12" aria-labelledby="upcoming-heading">
                 <NoticeBoard
                     headingId="upcoming-heading"
+                    propertyFilters={categoryInfo.dbCategory === 'real_estate'}
                     views={[{ key: 'active', label: '게시 중', heading: `지금 게시 중인 ${categoryInfo.name} 공고`, sub: '회차표는 첨부 공고문에서 읽은 참고 정보이고, 앞 회차에서 낙찰되면 뒤 회차는 열리지 않습니다.', items: board, empty: `지금 게시 중인 ${categoryInfo.name} 공고가 없습니다.` }]}
                 />
             </section>
