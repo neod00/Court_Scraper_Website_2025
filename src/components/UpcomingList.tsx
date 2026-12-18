@@ -12,6 +12,7 @@ export default function UpcomingList({ recent, prep }: { recent: BoardItem[]; pr
             <NoticeBoard
                 headingNo="01"
                 headingId="upcoming-title"
+                propertyFilters
                 views={[
                     {
                         key: 'new',

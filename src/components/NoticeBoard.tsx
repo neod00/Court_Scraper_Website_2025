@@ -89,7 +89,15 @@ export default function NoticeBoard({
     const [kind, setKind] = useState('');
     const topRef = useRef<HTMLDivElement>(null);
     const view = views.find((v) => v.key === viewKey) ?? views[0];
-    const facets = useMemo(() => propertyFacets(view?.items ?? []), [view]);
+    const facets = useMemo(() => {
+        const f = propertyFacets(view?.items ?? []);
+        // 탭을 바꿔도 고른 값은 유지한다. 새 탭에 그 값이 없으면 (0)으로 남겨 둔다.
+        if (region && !f.region.some(([n]) => n === region)) f.region.push([region, 0]);
+        if (kind && !f.kind.some(([n]) => n === kind)) f.kind.push([kind, 0]);
+        return f;
+    }, [view, region, kind]);
+    // 여러 자산이 섞인 목록(홈): 지역·지목은 부동산 공고에만 있으니 '부동산' 이라고 밝힌다.
+    const mixed = useMemo(() => (view?.items ?? []).some((it) => it.category !== 'real_estate'), [view]);
     const hasFacets = propertyFilters && (facets.region.length > 1 || facets.kind.length > 1);
     const filtered = useMemo(
         () => (view?.items ?? []).filter((it) => matchesProperty(it, region, kind)),
@@ -141,7 +149,7 @@ export default function NoticeBoard({
                                         key={v.key}
                                         type="button"
                                         aria-pressed={on}
-                                        onClick={() => { setViewKey(v.key); setPage(1); setRegion(''); setKind(''); }}
+                                        onClick={() => { setViewKey(v.key); setPage(1); }}
                                         className={`min-h-10 px-3.5 border border-[#161616] ${i > 0 ? 'border-l-0' : ''} text-sm font-bold transition-colors ${on ? 'bg-[#161616] text-[#FAF7EC]' : 'hover:bg-[#FAF7EC]'}`}
                                     >
                                         {v.label}
@@ -161,7 +169,7 @@ export default function NoticeBoard({
                                         className="min-h-10 border border-[#161616] bg-[#FAF7EC] px-2.5 text-sm font-bold"
                                         aria-label="지역(시도)으로 거르기"
                                     >
-                                        <option value="">전체 지역</option>
+                                        <option value="">{mixed ? '부동산 지역 전체' : '전체 지역'}</option>
                                         {facets.region.map(([name, n]) => <option key={name} value={name}>{name} ({n})</option>)}
                                     </select>
                                 </label>
@@ -175,7 +183,7 @@ export default function NoticeBoard({
                                         className="min-h-10 border border-[#161616] bg-[#FAF7EC] px-2.5 text-sm font-bold"
                                         aria-label="지목·건물 종류로 거르기"
                                     >
-                                        <option value="">전체 지목·건물</option>
+                                        <option value="">{mixed ? '부동산 지목 전체' : '전체 지목·건물'}</option>
                                         {facets.kind.map(([name, n]) => <option key={name} value={name}>{name} ({n})</option>)}
                                     </select>
                                 </label>
@@ -197,6 +205,7 @@ export default function NoticeBoard({
 
             {filtering && (
                 <p className="py-2.5 border-b border-[#C9C2B4] text-[13px] text-[#3A3A3A]">
+                    {mixed && '지역·지목 거르기는 부동산 공고에만 적용돼, 거르는 동안 다른 자산 공고는 보이지 않습니다. '}
                     지역·지목은 원문에서 읽은 값입니다. 원문에서 주소나 지목을 찾지 못한 공고는 거를 때 빠집니다.{' '}
                     <button type="button" onClick={() => { setRegion(''); setKind(''); setPage(1); }} className="font-bold underline underline-offset-2">
                         거르기 해제
